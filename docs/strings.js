@@ -7,7 +7,7 @@ const STRINGS = {
   changeLog: 'Change log', howTo: 'How to play', rulesShort: 'Rules', settings: 'Settings', save: 'Save', cancel: 'Cancel', close: 'Close', profile: 'Your profile', editProfile: 'Edit your profile',
   copyLink: 'Copy invite link', clickCopy: 'Click to copy link', copyCode: 'Copy room code', codeCopied: 'Room code copied', copied: 'Link copied', qrLabel: 'QR code that opens the invite link for room {code}',
   goesFirst: 'Who goes first', random: 'Random', host: 'Host', offline: 'Offline', openSeat: 'Open seat', removePlayer: 'Remove {name}',
-  start: 'Start game', needPlayers: 'Invite a friend or add a bot to start.', addBot: 'Add a bot', bot: 'Bot', botLevel: 'Bot level', custom: 'Custom', advanced: 'Advanced',
+  start: 'Start game', needPlayers: 'Invite a friend or add a bot to start.', addBot: 'Add bot', bot: 'Bot', botLevel: 'Bot level', custom: 'Custom', advanced: 'Advanced',
   sight: 'Moves it looks ahead', most: 'Max', miss: 'Overlooks lines', tunnel: 'Forgets where its move sends you', slack: 'Settles for a weaker move', winMiss: 'Misses a winning move', personality: 'Strength of its hidden personality', waitHost: 'Waiting for {name} to start the game.',
   yourTurn: 'Your turn', turnOf: '{name} is playing', inFrame: 'Play in the yellow board', anywhere: 'Play in any open board',
   theyFrame: 'in the outlined board', theyAnywhere: 'in any open board',
