@@ -124,6 +124,13 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .segment .icon svg, .choice .icon svg { width: 18px; height: 18px; }
 
 .corner { position: absolute; top: 8px; right: 16px; display: flex; }
+.start { position: relative; padding-bottom: 60px; }
+.corner.bottom { top: auto; bottom: 8px; }
+.corner.bottom .link { min-height: 40px; font-size: .9375rem; }
+.change { display: grid; gap: 6px; }
+.change h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 1rem; font-weight: 800; }
+.change h3 small { font-weight: 500; }
+.change ul { display: grid; gap: 4px; padding-left: 18px; }
 .corner.left { right: auto; left: 16px; }
 .corner.left svg { transform: scaleX(-1); } /* the arrow points out of the room */
 .start { padding-top: 64px; }

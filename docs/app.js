@@ -4,6 +4,7 @@ import { t } from './strings.js';
 import { randomName } from './names.js';
 import { GAMES_URL, REPORT_REPO } from './config.js';
 import { cleanName, NAME_MAX } from './room.js';
+import { CHANGES } from './changelog.js';
 import { LEVELS, SIGHT_MAX, TRAITS, cleanTraits, levelOf } from './traits.js';
 import qrcode from './vendor/qrcode.js';
 
@@ -180,6 +181,12 @@ function credit() {
 }
 function howTo() {
   dialog(el('h2', {}, t('howTo')), el('dl', {}, t('rules').map(([a, b]) => el('div', {}, el('dt', {}, a), el('dd', {}, b)))),
+    close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
+}
+
+function changeLog() {
+  const day = d => new Date(d + 'T12:00').toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
+  dialog(el('h2', {}, t('changeLog')), ...CHANGES.map(c => el('section.change', {}, el('h3', {}, c.title, el('small.muted', {}, day(c.date))), el('ul', {}, c.items.map(x => el('li', {}, x))))),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
 }
 
@@ -397,7 +404,7 @@ function home(error) {
     err.hidden = false;
   };
   screen(el('.home.start', {}, el('.corner.left', {}, el('a.link.iconbtn', { href: GAMES_URL, title: t('allGames'), ariaLabel: t('allGames') }, icon(HOUSE))),
-    el('.corner', {}, themeButton()), el('div.homebox.split', {},
+    el('.corner', {}, themeButton()), el('.corner.bottom', {}, el('button.link', { type: 'button', onclick: changeLog }, t('changeLog'))), el('div.homebox.split', {},
     el('.brand', {}, miniature([0, 1, null, 1, 0, 1, null, 1, 0], [0, 4, 8], true), el('h1', {}, t('title')), credit(), el('p', {}, t('tagline'))),
     el('.setup', {}, profileFields(draft), err,
     el('.actions', {},
