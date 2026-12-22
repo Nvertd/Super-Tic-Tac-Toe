@@ -53,6 +53,7 @@ const BOOK = '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5
 const COPY = '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/>';
 const SIGNAL = '<path d="M2.5 9a14 14 0 0 1 19 0M6 12.8a9 9 0 0 1 12 0M9.3 16.4a4.2 4.2 0 0 1 5.4 0M12 20v.01"/>';
 const CROSS = '<path d="M6 6l12 12M18 6L6 18"/>';
+const GEAR = '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>';
 const STOP = '<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx=".5"/>';
 const PEN = '<path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/>', CROWN = '<path d="M4 18h16M4.5 14.5 3 6.5l5 3.5 4-6 4 6 5-3.5-1.5 8z"/>';
 const EXIT = '<path d="M14 4H6v16h8M11 12h10M17.5 8.5 21 12l-3.5 3.5"/>', BUG = '<path d="M8 9a4 4 0 0 1 8 0v6a4 4 0 0 1-8 0zM4 8l4 2M20 8l-4 2M3.5 13H8M16 13h4.5M4 19l4-2M20 19l-4-2"/>';
@@ -304,6 +305,15 @@ function quit(error) {
   history.replaceState(null, '', location.pathname + location.search);
   home(error);
 }
+// Everything about this game in one place. Ending and leaving still ask first.
+function settings() {
+  const option = (path, label, run) => close => el('button.btn.option', { type: 'button', onclick: () => { close(); run(); } }, icon(path), label);
+  dialog(el('h2', {}, t('settings')), close => el('.options', {},
+    option(SIGNAL, t('connInfo'), connInfo)(close),
+    state.you === state.host && state.game?.phase === 'play' && option(STOP, t('endGame'), endGame)(close),
+    option(EXIT, t('leave'), leave)(close)),
+    close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
+}
 function endGame() {
   dialog(el('h2', {}, t('endSure')), el('p', {}, t('endText')), close => el('.row', {},
     el('button.btn.primary.first', { onclick: close }, t('keepPlaying')), el('button.btn.danger', { onclick: () => { close(); net?.send({ t: 'lobby' }); } }, t('endGame'))))
@@ -428,8 +438,7 @@ function buildTable(g) {
   });
   T.status = el('.status', { role: 'status' });
   T.view = el('.game', {},
-    el('header.top', {}, tool(BOOK, t('rulesShort'), howTo), T.end = tool(STOP, t('endGame'), endGame), tool(EXIT, t('leave'), leave),
-      el('button.link.iconbtn', { type: 'button', title: t('connInfo'), ariaLabel: t('connInfo'), onclick: connInfo }, icon(SIGNAL)), themeButton()),
+    el('header.top', {}, tool(BOOK, t('rulesShort'), howTo), tool(GEAR, t('settings'), settings), themeButton()),
     el('.table', {}, T.people.map(P => P.root), T.status, T.board));
   screen(T.view);
   return T;
@@ -458,7 +467,6 @@ function drawTable() {
   const T = table, over = g.phase === 'over', me = g.seats.indexOf(state.you);
   const gone = g.seats.find(id => !state.players.find(p => p.id === id)?.online), missing = !over && gone ? nameOf(gone) : '';
   const myTurn = !over && !missing && g.turn === me;
-  T.end.hidden = state.you !== state.host || over;
 
   T.people.forEach((P, i) => {
     paintAvatar(P.avatar, nameOf(P.id), avatars[P.id], seedOf(P.id));
