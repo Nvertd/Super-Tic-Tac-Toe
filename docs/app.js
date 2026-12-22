@@ -308,7 +308,7 @@ function quit(error) {
 }
 // Everything about this game in one place. Ending and leaving still ask first.
 // It closes by itself when the border has drained.
-const SETTINGS_MS = 3000;
+const SETTINGS_MS = 2500;
 function settings() {
   const option = (path, label, run) => close => el('button.btn.option', { type: 'button', onclick: () => { close(); run(); } }, icon(path), label);
   const d = dialog(el('h2', {}, t('settings')), close => el('.options', {},
@@ -467,9 +467,9 @@ function buildTable(g) {
 }
 
 // The host can end the wait. It goes away by itself when the other player is back.
-function askHost(T, missing) {
+function askHost(T, gone) {
   clearTimeout(T.asking);
-  if (!missing || state.you !== state.host) {
+  if (!gone || state.you !== state.host) {
     T.ask?.remove();
     T.ask = null;
     return;
@@ -477,7 +477,8 @@ function askHost(T, missing) {
   if (T.ask) return;
   T.asking = setTimeout(() => { // a quick reload should not flash it
     if (table !== T) return;
-    T.ask = el('.ask', { role: 'alertdialog', ariaLabel: t('leftGame', { name: missing }) }, el('h2', {}, t('leftGame', { name: missing })), el('p', {}, t('leftText')),
+    T.ask = el('.ask', { role: 'alertdialog', ariaLabel: t('waitTitle') }, el('h2', {}, t('waitTitle')),
+      el('.waitfor', {}, face(gone), el('span.pname.w' + state.game.seats.indexOf(gone), {}, nameOf(gone))), el('p.muted', {}, t('waitText')),
       el('button.btn.danger', { onclick: () => net.send({ t: 'lobby' }) }, t('backToRoom')));
     T.view.append(T.ask);
   }, 1500);
@@ -525,7 +526,7 @@ function drawTable() {
     : missing ? [t('waitRejoin', { name: missing })]
     : myTurn ? [t('yourTurn'), small(t(g.next === null ? 'anywhere' : 'inFrame'))]
     : [t('turnOf', { name: nameOf(g.seats[g.turn]) }), small(t(g.next === null ? 'theyAnywhere' : 'theyFrame'))]));
-  askHost(T, missing);
+  askHost(T, missing && gone);
 
   const seen = !!T.result; // only the first showing is animated
   T.result?.remove();

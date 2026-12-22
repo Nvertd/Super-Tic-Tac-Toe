@@ -211,6 +211,8 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .tally > div { display: flex; align-items: center; gap: 10px; }
 .tally .avatar { --s: 30px; }
 .tally b { margin-left: auto; font-size: 1.25rem; font-variant-numeric: lining-nums tabular-nums; }
+.waitfor { display: flex; align-items: center; gap: 10px; max-width: 100%; }
+.waitfor .avatar { --s: 36px; }
 .ask { position: fixed; left: 50%; top: 46%; transform: translate(-50%, -50%); z-index: 8; width: min(400px, calc(100vw - 32px)); display: grid; justify-items: center; gap: 14px; padding: 24px; border-radius: 18px; background: var(--surface); text-align: center; box-shadow: 0 0 0 1.5px var(--line), 0 18px 60px #0009; }
 
 /* ---- Dialogs, toast ---- */
