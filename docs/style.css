@@ -106,6 +106,8 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .corner { position: absolute; top: 8px; right: 16px; display: flex; }
 .corner.left { right: auto; left: 16px; }
 .corner.left svg { transform: scaleX(-1); } /* the arrow points out of the room */
+.start { padding-top: 64px; }
+a.iconbtn { height: 44px; color: inherit; }
 .lobby { padding-top: 64px; } /* keep the QR code clear of the corner buttons */
 .icon { display: grid; place-items: center; }
 .icon svg { width: 22px; height: 22px; }

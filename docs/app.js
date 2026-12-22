@@ -2,7 +2,7 @@ import { DRAW, PLAYERS, canPlay } from './game.js';
 import { connect, playersHere, trace, VERSION } from './net.js';
 import { t } from './strings.js';
 import { randomName } from './names.js';
-import { REPORT_REPO } from './config.js';
+import { GAMES_URL, REPORT_REPO } from './config.js';
 import { cleanName, NAME_MAX } from './room.js';
 import qrcode from './vendor/qrcode.js';
 
@@ -55,6 +55,7 @@ const COPY = '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H
 const SIGNAL = '<path d="M2.5 9a14 14 0 0 1 19 0M6 12.8a9 9 0 0 1 12 0M9.3 16.4a4.2 4.2 0 0 1 5.4 0M12 20v.01"/>';
 const CROSS = '<path d="M6 6l12 12M18 6L6 18"/>';
 const DICE = '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9v.01M15 9v.01M12 12v.01M9 15v.01M15 15v.01"/>';
+const HOUSE = '<path d="M3.5 11.5 12 4l8.5 7.5M6 9.5V20h12V9.5M10 20v-5.5h4V20"/>';
 const GEAR = '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>';
 const STOP = '<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx=".5"/>';
 const PEN = '<path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/>', CROWN = '<path d="M4 18h16M4.5 14.5 3 6.5l5 3.5 4-6 4 6 5-3.5-1.5 8z"/>';
@@ -393,7 +394,8 @@ function home(error) {
     err.textContent = t('err_code');
     err.hidden = false;
   };
-  screen(el('.home', {}, el('.corner', {}, themeButton()), el('div.homebox.split', {},
+  screen(el('.home.start', {}, el('.corner.left', {}, el('a.link.iconbtn', { href: GAMES_URL, title: t('allGames'), ariaLabel: t('allGames') }, icon(HOUSE))),
+    el('.corner', {}, themeButton()), el('div.homebox.split', {},
     el('.brand', {}, miniature([0, 1, null, 1, 0, 1, null, 1, 0], [0, 4, 8], true), el('h1', {}, t('title')), credit(), el('p', {}, t('tagline'))),
     el('.setup', {}, profileFields(draft), err,
     el('.actions', {},
