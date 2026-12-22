@@ -290,6 +290,7 @@ function onMessage(msg) {
   if (msg.t === 'state') {
     if (!state) { history.replaceState(null, '', '#' + code); store.set('room' + mySlot, code); store.set('last' + mySlot, code); }
     state = msg;
+    keepChosen();
     store.set('lastAt' + mySlot, Date.now());
   }
   if (state) render();
@@ -429,9 +430,16 @@ function firstPicker(host) {
   return el('.first-pick', {}, el('p.muted', {}, t('goesFirst')), el('.segment', { role: 'group', ariaLabel: t('goesFirst') }, option(a.id), option(null), option(b.id)));
 }
 
-// Five notches that are presets of the traits under "Advanced". Labels follow the
-// thumb, and the room hears about it on release.
+// Five notches that are presets of the traits under "Advanced". The level applies
+// as it moves, a single trait on release.
 const lastTraits = () => { try { return cleanTraits(JSON.parse(store.get('traits'))); } catch { return LEVELS[3]; } };
+// Only the host sets traits, so what they chose here wins over older news from the room.
+let chosen = null;
+const keepChosen = () => {
+  const bot = botHere();
+  if (bot && chosen?.id === code + bot.id && state.you === state.host) bot.traits = { ...chosen.traits };
+  else chosen = null;
+};
 let advanced = false, sliding = false; // sliding: the page isn't rebuilt under a finger
 addEventListener('pointerdown', e => { sliding = !!e.target.closest?.('.level input'); });
 for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => setTimeout(() => { // after the slider's own change event
@@ -442,24 +450,23 @@ for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => 
 
 function levelPicker(bot) {
   let traits = { ...bot.traits };
+  const hold = () => { chosen = { id: code + bot.id, traits: { ...traits } }; keepChosen(); show(); };
   const range = (id, [min, max], oninput) => el('input', { type: 'range', id, min, max, step: 1, oninput, onchange: save });
-  const shown = el('b'), main = range('level', [1, 5], () => { traits = { ...LEVELS[main.value] }; show(); });
-  main.onclick = () => { if (!levelOf(traits)) { main.oninput(); save(); } }; // back from custom to the notch it rests on
-  const dots = [1, 2, 3, 4, 5].map(() => el('i'));
-  const mainTrack = el('span.track', {}, main, el('span.notches', { ariaHidden: 'true' }, dots));
-  const fill = i => i.parentElement.style.setProperty('--fill', (i.value - i.min) / (i.max - i.min) * 100 + '%'); // colored up to the thumb
+  const shown = el('b'), main = range('level', [1, 5], () => { traits = { ...LEVELS[main.value] }; hold(); save(); });
+  main.onchange = null;
+  main.onclick = () => { if (!levelOf(traits)) main.oninput(); }; // back from custom to the notch it rests on
+  const fill = i => i.style.setProperty('--at', (i.value - i.min) / (i.max - i.min)); // colored up to the thumb
   const rows = Object.entries(TRAITS).map(([k, limits]) => {
-    const value = el('b'), input = range('trait-' + k, limits, () => { traits[k] = Number(input.value); show(); });
-    return { k, value, input, row: el('label.trait', {}, el('span.muted', {}, t(k)), value, el('span.track', {}, input, el('span.notches'))) };
+    const value = el('b'), input = range('trait-' + k, limits, () => { traits[k] = Number(input.value); hold(); });
+    return { k, value, input, row: el('label.trait', {}, el('span.muted', {}, t(k)), value, input) };
   });
   function show() {
     const level = levelOf(traits);
     if (level) store.set('level', level);
     main.value = level || Number(store.get('level')) || 3;
-    mainTrack.classList.toggle('custom', !level);
+    main.classList.toggle('custom', !level);
     fill(main);
-    dots.forEach((d, i) => d.classList.toggle('on', i < main.value));
-    shown.textContent = level || t('custom');
+    shown.textContent = level ? level + ' / 5' : t('custom');
     main.setAttribute('aria-valuetext', shown.textContent);
     for (const { k, value, input } of rows) {
       input.value = traits[k];
@@ -470,7 +477,6 @@ function levelPicker(bot) {
   }
   function save() {
     store.set('traits', JSON.stringify(traits));
-    bot.traits = { ...traits };
     net.send({ t: 'traits', traits });
   }
   show();
@@ -480,7 +486,8 @@ function levelPicker(bot) {
     toggle.ariaExpanded = String(advanced);
     more.inert = !advanced;
   } }, t('advanced'), icon('<path d="M6 9l6 6 6-6"/>'));
-  return el('.level', {}, el('label.trait', {}, el('span.muted', {}, t('botLevel')), shown, mainTrack), toggle, more);
+  return el('.level', {}, el('label.trait', {}, el('span.muted', {}, t('botLevel')), shown, main,
+    el('span.notches', { ariaHidden: 'true' }, [1, 2, 3, 4, 5].map(() => el('i')))), toggle, more);
 }
 
 function lobby() {
