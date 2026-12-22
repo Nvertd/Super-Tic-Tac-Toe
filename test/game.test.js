@@ -131,6 +131,9 @@ test('room: pause, rejoin, restart, host handover and rematches', () => {
   assert.equal(T.last(K(2)).host, 'p1', 'the owner gets the room back');
   assert.equal(new Room({ send() {}, save() {} }, T.saved).game.cells[4][4], room.game.cells[4][4], 'survives a restart');
   finish(room);
+  room.offline(K(2));
+  assert.equal(room.join(K(3), {}), 'playing', 'nobody new until the host is back in the room');
+  assert.equal(room.join(K(2), { name: 'B' }), null, 'the seat is kept on the result screen');
   let wins = 0, first = room.first;
   for (let i = 0; i < 12; i++) {
     wins = Object.values(room.score).reduce((a, b) => a + b, 0);
@@ -147,7 +150,7 @@ test('room: pause, rejoin, restart, host handover and rematches', () => {
   assert.equal(room.game, null);
   assert.equal(T.got[K(2)].filter(m => m.t === 'notice').length, 1);
   room.offline(K(2));
-  room.join(K(3), {});
+  assert.equal(room.join(K(3), {}), null);
   assert.deepEqual(room.score, {}, 'a new pair starts from zero');
 });
 

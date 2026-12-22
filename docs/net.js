@@ -22,6 +22,27 @@ function stage(n) {
 const PING_MS = 4000;
 const DEAD_MS = 20000;
 const RETRY_MS = 2000;
+// Browsers slow down timers in background tabs, which would drop the connection
+// whenever a player looks at another window for a while. Timers inside a worker keep time.
+const jobs = new Map();
+let nextJob = 1;
+const clock = new Worker(URL.createObjectURL(new Blob([`
+  const ids = {};
+  onmessage = ({ data: [id, ms, repeat] }) => {
+    if (ms == null) { clearTimeout(ids[id]); clearInterval(ids[id]); delete ids[id]; }
+    else ids[id] = (repeat ? setInterval : setTimeout)(() => postMessage(id), ms);
+  };`], { type: 'text/javascript' })));
+clock.onmessage = ({ data: id }) => jobs.get(id)?.();
+function timer(fn, ms, repeat) {
+  const id = nextJob++;
+  const cancel = () => { if (jobs.delete(id)) clock.postMessage([id]); };
+  jobs.set(id, repeat ? fn : () => { jobs.delete(id); fn(); });
+  clock.postMessage([id, ms, repeat]);
+  return cancel;
+}
+const later = (fn, ms) => timer(fn, ms, false);
+const every = (fn, ms) => timer(fn, ms, true);
+
 const roomUrl = code => new URL('/room/' + code, WORKER_URL || location.href);
 
 // How many players are in a room right now, or null when that cannot be known.
@@ -40,12 +61,12 @@ export function connect({ code, key, profile, create, onMessage, onStatus }) {
   const again = () => {
     if (closed) return;
     onStatus('lost');
-    clearTimeout(retry);
-    retry = setTimeout(open, RETRY_MS);
+    retry?.();
+    retry = later(open, RETRY_MS);
   };
   const open = () => {
     if (closed) return;
-    clearTimeout(retry);
+    retry?.();
     seen = Date.now();
     trace.tries++;
     stage(0);
@@ -73,7 +94,7 @@ export function connect({ code, key, profile, create, onMessage, onStatus }) {
   open();
 
   const drop = () => { const old = ws; ws = { readyState: 3, close() {} }; old.close(); again(); };
-  const beat = setInterval(() => {
+  const stopBeat = every(() => {
     if (ws.readyState === 1) ws.send('ping');
     if (Date.now() - seen > DEAD_MS) { note(`no reply for ${DEAD_MS / 1000}s, starting over`); drop(); }
   }, PING_MS);
@@ -93,8 +114,8 @@ export function connect({ code, key, profile, create, onMessage, onStatus }) {
     send: msg => ws.readyState === 1 && ws.send(JSON.stringify(msg)),
     close() {
       closed = true;
-      clearInterval(beat);
-      clearTimeout(retry);
+      stopBeat();
+      retry?.();
       document.removeEventListener('visibilitychange', wake);
       ws.close();
     },

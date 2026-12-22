@@ -34,12 +34,11 @@ export class Room {
     let p = this.players.find(x => x.key === key);
     if (!p) {
       if (msg.create ? this.players.length : !this.players.length) return msg.create ? 'taken' : 'missing';
-      if (this.game && this.game.phase !== 'over') return 'playing';
+      if (this.game) return 'playing';
       if (this.players.length >= PLAYERS) { // whoever has been away longest makes room
         const away = this.players.filter(x => !x.online).sort((a, b) => (a.leftAt ?? 0) - (b.leftAt ?? 0))[0];
         if (!away) return 'full';
         this.players = this.players.filter(x => x !== away);
-        this.game = null;
       }
       p = { key, id: 'p' + this.nextId++ };
       if (msg.create) this.owner = key;
