@@ -1,6 +1,7 @@
 import { DRAW, PLAYERS, canPlay } from './game.js';
 import { connect, playersHere, trace, VERSION } from './net.js';
 import { t } from './strings.js';
+import { randomName } from './names.js';
 import { REPORT_REPO } from './config.js';
 import { cleanName, NAME_MAX } from './room.js';
 import qrcode from './vendor/qrcode.js';
@@ -138,7 +139,7 @@ function profileFields(draft) {
   } });
   const name = el('input.field', { value: draft.name, placeholder: t('namePlaceholder'), autocomplete: 'nickname', oninput: e => !e.isComposing && tidy(), oncompositionend: () => tidy() });
   name.setAttribute('aria-describedby', 'name-rule');
-  const tidy = () => { // wait for Chinese and Japanese input to finish composing
+  const tidy = () => {
     const ok = cleanName(name.value);
     rule.classList.toggle('hit', ok !== name.value);
     if (ok !== name.value) name.value = ok;
@@ -150,7 +151,8 @@ function profileFields(draft) {
   paint();
   return el('div', {}, el('.me', {},
     el('button.pic', { type: 'button', ariaLabel: t('changePicture'), title: t('changePicture'), onclick: () => file.click() }, av),
-    el('label', {}, t('yourName'), name, rule), file), clear);
+    el('label', {}, t('yourName'), el('span.namebox', {}, name,
+      el('button.reroll', { type: 'button', title: t('randomName'), ariaLabel: t('randomName'), onclick: () => { name.value = randomName(); tidy(); } }, icon(DICE))), rule), file), clear);
 }
 const saveMe = d => { me.name = d.name.trim(); me.avatar = d.avatar; for (const s of ['', mySlot]) { store.set('name' + s, me.name); store.set('avatar' + s, me.avatar); } };
 const profile = () => ({ name: me.name, avatar: me.avatar });
@@ -210,6 +212,7 @@ const codeFromLink = () => (location.hash.slice(1).toUpperCase().match(/^[A-Z0-9
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
 
 async function enter(room, create) {
+  if (!me.name) saveMe({ ...me, name: randomName() });
   code = room;
   Object.assign(trace, { lines: [], stage: 0, tries: 0, began: Date.now(), onChange: null });
   connecting();
@@ -552,6 +555,7 @@ function render() {
 // Reloading mid-game drops you straight back into your seat.
 keyReady.then(() => {
   if (store.get('name' + mySlot)) Object.assign(me, { name: cleanName(store.get('name' + mySlot)), avatar: store.get('avatar' + mySlot) });
+  if (!me.name) saveMe({ ...me, name: randomName() }); // kept until they change it
   const link = codeFromLink();
   if (link && store.get('room' + mySlot) === link) enter(link, false);
   else home();

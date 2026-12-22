@@ -58,7 +58,12 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .me label { flex: 1; font-size: .875rem; font-weight: 600; color: var(--muted); display: grid; gap: 4px; }
 .me small { font-weight: 500; }
 .me small.hit { color: var(--error); font-weight: 700; }
-.me .field { color: var(--ink); font-size: 1rem; }
+.me .field { color: var(--ink); font-size: 1rem; padding-right: 48px; }
+.namebox { position: relative; display: block; }
+.reroll { position: absolute; right: 0; top: 0; width: 44px; height: 44px; display: grid; place-items: center; color: var(--muted); border-radius: 10px; }
+.reroll:hover { color: var(--ink); }
+.reroll svg { transition: transform .3s var(--ease); }
+.reroll:active svg { transform: rotate(90deg); }
 .pic { position: relative; border-radius: 50%; }
 .pic .avatar { --s: 68px; }
 .pic::after { content: "+"; position: absolute; right: -2px; bottom: -2px; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); box-shadow: 0 0 0 1px var(--line); font-weight: 700; line-height: 23px; text-align: center; }

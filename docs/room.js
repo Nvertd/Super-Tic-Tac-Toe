@@ -1,10 +1,10 @@
 // The referee: one Room per game code, run by the Cloudflare Durable Object.
 import { newGame, play, PLAYERS } from './game.js';
+import { randomName } from './names.js';
 
 export const NAME_MAX = 12;
-// Letters and digits of any language, so 小明 and ゆき work too.
-export const cleanName = s =>
-  (typeof s === 'string' ? [...s.normalize('NFC').replace(/[^\p{L}\p{M}\p{N}]/gu, '')].slice(0, NAME_MAX).join('') : '');
+// English letters and digits only.
+export const cleanName = s => (typeof s === 'string' ? s.replace(/[^A-Za-z0-9]/g, '').slice(0, NAME_MAX) : '');
 const cleanAvatar = s =>
   typeof s === 'string' && s.length < 40000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : '';
 
@@ -54,7 +54,7 @@ export class Room {
   }
 
   setProfile(p, msg) {
-    p.name = cleanName(msg.name) || 'Player';
+    p.name = cleanName(msg.name) || p.name || randomName();
     p.avatar = cleanAvatar(msg.avatar);
   }
 

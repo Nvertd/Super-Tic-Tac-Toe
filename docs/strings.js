@@ -2,7 +2,7 @@
 const STRINGS = {
   title: 'Super Tic Tac Toe', tagline: 'Nine small boards. One big win.', madeBy: 'made by {maker} with {claude}',
   toLight: 'Switch to light mode', toDark: 'Switch to dark mode',
-  yourName: 'Your name', namePlaceholder: 'Name', nameRule: 'Letters and numbers only, up to {n}', changePicture: 'Change picture', removePicture: 'Remove picture',
+  yourName: 'Your name', namePlaceholder: 'Name', nameRule: 'English letters and numbers, up to {n}', randomName: 'Random name', changePicture: 'Change picture', removePicture: 'Remove picture',
   createRoom: 'Create a room', roomCode: 'Room code', join: 'Join', joinRoom: 'Join room {code}', backTo: 'Back to room {code}',
   howTo: 'How to play', rulesShort: 'Rules', settings: 'Settings', save: 'Save', cancel: 'Cancel', close: 'Close', profile: 'Your profile', editProfile: 'Edit your profile',
   copyLink: 'Copy invite link', clickCopy: 'Click to copy link', copyCode: 'Copy room code', codeCopied: 'Room code copied', copied: 'Link copied', qrLabel: 'QR code that opens the invite link for room {code}',

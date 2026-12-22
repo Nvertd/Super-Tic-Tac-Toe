@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { newGame, play, canPlay, lineIn, DRAW, LINES } from '../docs/game.js';
 import { Room, cleanName } from '../docs/room.js';
+import { FIRST, SECOND, randomName } from '../docs/names.js';
 import { stamped } from '../stamp.js';
 
 const rnd = n => Math.floor(Math.random() * n);
@@ -98,6 +99,7 @@ test('room: joining, limits and refusals', () => {
   assert.equal(room.game, null, 'needs two');
   assert.equal(room.join(K(2), { name: '小明' }), null);
   assert.equal(room.join(K(3), {}), 'full');
+  assert.ok(SECOND.some(w => room.players[1].name.endsWith(w)), 'names in other scripts become a random one');
   room.message(K(2), { t: 'start' });
   assert.equal(room.game, null, 'only the host starts');
   assert.ok(!JSON.stringify(Object.values(got)).includes(K(1)), 'keys stay private');
@@ -180,6 +182,12 @@ test('room: the host chooses who goes first', () => {
   room.message(K(1), { t: 'kick', id: 'p2' });
   room.join(K(3), {});
   assert.equal(T.last(K(1)).pick, null, 'back to random when they go');
+});
+
+test('every random name fits the rules for names', () => {
+  for (const a of FIRST) for (const b of SECOND) assert.equal(cleanName(a + b), a + b);
+  assert.equal(new Set(FIRST).size * new Set(SECOND).size, FIRST.length * SECOND.length);
+  assert.ok(new Set(Array.from({ length: 50 }, randomName)).size > 30);
 });
 
 test('odd messages do no harm', () => {

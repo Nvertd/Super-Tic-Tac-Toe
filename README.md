@@ -31,6 +31,7 @@ Open the address it prints in two tabs. Each tab is a separate player.
 | `docs/net.js` | Connection to the game server |
 | `docs/app.js`, `docs/style.css` | Interface |
 | `docs/strings.js` | All text |
+| `docs/names.js` | Random player names |
 | `worker/index.js` | Cloudflare wrapper around `room.js` |
 
 After changing anything in `docs/`, run `npm run stamp` so browsers load the new files
