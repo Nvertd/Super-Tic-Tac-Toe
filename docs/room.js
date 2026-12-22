@@ -20,12 +20,11 @@ export class Room {
     this.nextNo = data?.nextNo ?? 1;
     this.first = data?.first ?? null; // who started the last game
     this.pick = data?.pick ?? null; // player id the host chose to go first, or null for random
-    this.score = data?.score ?? {}; // player id -> games won against the current opponent
   }
 
   toJSON() {
-    const { players, owner, game, nextId, nextNo, first, pick, score } = this;
-    return { players, owner, game, nextId, nextNo, first, pick, score };
+    const { players, owner, game, nextId, nextNo, first, pick } = this;
+    return { players, owner, game, nextId, nextNo, first, pick };
   }
 
   // Returns an error code, or null when the player is in.
@@ -43,7 +42,6 @@ export class Room {
       p = { key, id: 'p' + this.nextId++ };
       if (msg.create) this.owner = key;
       this.players.push(p);
-      this.score = {}; // a new pair starts from zero
     }
     p.online = true;
     delete p.leftAt;
@@ -83,7 +81,6 @@ export class Room {
     switch (msg.t) {
       case 'play':
         if (!g || this.paused || msg.no !== g.no || !play(g, p.id, msg.b, msg.c)) return;
-        if (g.winner !== null) this.score[p.id] = (this.score[p.id] ?? 0) + 1;
         break;
       case 'profile':
         this.setProfile(p, msg);
@@ -112,7 +109,6 @@ export class Room {
         if (!isHost || g || !who || who === p) return;
         this.players = this.players.filter(x => x !== who);
         if (who.key === this.owner) this.owner = p.key; // removed for good, so the room changes hands
-        this.score = {};
         this.send(who.key, { t: 'error', code: 'removed' });
         break;
       }
@@ -126,7 +122,7 @@ export class Room {
     this.save(this.toJSON());
     const players = this.players.map(({ id, name, online }) => ({ id, name, online }));
     for (const p of this.players) if (p.online) {
-      this.send(p.key, { t: 'state', you: p.id, host: this.host?.id, players, score: this.score, pick: this.players.some(x => x.id === this.pick) ? this.pick : null, game: this.game });
+      this.send(p.key, { t: 'state', you: p.id, host: this.host?.id, players, pick: this.players.some(x => x.id === this.pick) ? this.pick : null, game: this.game });
     }
   }
 

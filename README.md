@@ -27,7 +27,7 @@ Open the address it prints in two tabs. Each tab is a separate player.
 | File | What it does |
 |---|---|
 | `docs/game.js` | Rules only |
-| `docs/room.js` | The referee: players, turns, score |
+| `docs/room.js` | The referee: players and turns |
 | `docs/net.js` | Connection to the game server |
 | `docs/app.js`, `docs/style.css` | Interface |
 | `docs/strings.js` | All text |

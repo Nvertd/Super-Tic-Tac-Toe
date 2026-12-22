@@ -410,7 +410,6 @@ function home(error) {
 const nameOf = id => state.players.find(p => p.id === id)?.name ?? '';
 const seedOf = id => Number(id.slice(1)) - 1;
 const face = id => paintAvatar(el('.avatar'), nameOf(id), avatars[id], seedOf(id));
-const scoreOf = id => state.score[id] ?? 0;
 
 // The host chooses who starts; the other player only sees the current choice.
 function firstPicker(host) {
@@ -457,8 +456,8 @@ function buildTable(g) {
     return root;
   }));
   T.people = g.seats.map((id, i) => {
-    const P = { id, avatar: el('.avatar'), name: el('.name.w' + i), score: el('b.score') };
-    P.root = el('.person' + (id === state.you ? '.me-side' : '.their-side'), {}, el('.pbox', {}, P.avatar, el('.who2', {}, P.name, mark(i)), P.score));
+    const P = { id, avatar: el('.avatar'), name: el('.name.w' + i) };
+    P.root = el('.person' + (id === state.you ? '.me-side' : '.their-side'), {}, el('.pbox', {}, P.avatar, el('.who2', {}, P.name, mark(i))));
     return P;
   });
   T.status = el('.status', { role: 'status' });
@@ -497,8 +496,6 @@ function drawTable() {
   T.people.forEach((P, i) => {
     paintAvatar(P.avatar, nameOf(P.id), avatars[P.id], seedOf(P.id));
     P.name.textContent = nameOf(P.id);
-    P.score.textContent = scoreOf(P.id);
-    P.score.setAttribute('aria-label', t('wins1', { n: scoreOf(P.id) }));
     P.root.classList.toggle('turn', !over && g.turn === i);
     P.root.classList.toggle('away', !state.players.find(p => p.id === P.id)?.online);
   });
@@ -540,7 +537,6 @@ function drawTable() {
     miniature(g.boards, g.line, !seen),
     el('div', {}, el('h2', {}, g.winner === null ? t('draw') : g.winner === me ? t('youWin') : t('wins', { name: nameOf(g.seats[g.winner]) })),
       g.winner === null && el('p.muted', {}, t('drawWhy'))),
-    el('.tally', {}, g.seats.map((id, i) => el('.side' + i, {}, face(id), el('span.pname.w' + i, {}, nameOf(id)), el('b', {}, String(scoreOf(id)))))),
     host ? el('.row', {}, el('button.btn.primary', { disabled: !both, onclick: () => net.send({ t: 'start' }) }, t('again')), el('button.btn', { onclick: () => net.send({ t: 'lobby' }) }, t('backToRoom')))
       : el('p.muted', {}, t('waitAgain')),
     el('.row', {}, el('button.link', { onclick: () => { T.hide = true; T.result.hidden = true; } }, t('seeBoard')), !host && el('button.link', { onclick: leave }, t('leave')))));

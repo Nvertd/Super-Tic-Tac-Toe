@@ -136,15 +136,13 @@ test('room: pause, rejoin, restart, host handover and rematches', () => {
   room.offline(K(2));
   assert.equal(room.join(K(3), {}), 'playing', 'nobody new until the host is back in the room');
   assert.equal(room.join(K(2), { name: 'B' }), null, 'the seat is kept on the result screen');
-  let wins = 0, first = room.first;
+  let first = room.first;
   for (let i = 0; i < 12; i++) {
-    wins = Object.values(room.score).reduce((a, b) => a + b, 0);
     room.message(K(1), { t: 'start' });
     assert.notEqual(room.first, first, 'players take turns starting');
     assert.deepEqual(room.game.seats, ['p1', 'p2'], 'marks stay the same');
     first = room.first;
     finish(room);
-    assert.equal(Object.values(room.score).reduce((a, b) => a + b, 0), wins + (room.game.winner === null ? 0 : 1));
   }
   room.message(K(2), { t: 'lobby' });
   assert.ok(room.game, 'only the host goes back');
@@ -153,7 +151,6 @@ test('room: pause, rejoin, restart, host handover and rematches', () => {
   assert.equal(T.got[K(2)].filter(m => m.t === 'notice').length, 1);
   room.offline(K(2));
   assert.equal(room.join(K(3), {}), null);
-  assert.deepEqual(room.score, {}, 'a new pair starts from zero');
 });
 
 test('room: the host chooses who goes first', () => {

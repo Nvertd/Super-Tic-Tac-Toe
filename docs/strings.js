@@ -10,7 +10,7 @@ const STRINGS = {
   start: 'Start game', needPlayers: 'Invite a friend to start.', waitHost: 'Waiting for {name} to start the game.',
   yourTurn: 'Your turn', turnOf: '{name} is playing', inFrame: 'Play in the yellow board', anywhere: 'Play in any open board',
   theyFrame: 'in the outlined board', theyAnywhere: 'in any open board',
-  square: 'Board {b}, square {c}', board: 'Board {b}', wonBy: 'won by {a}', drawn: 'drawn', wins1: '{n} wins',
+  square: 'Board {b}, square {c}', board: 'Board {b}', wonBy: 'won by {a}', drawn: 'drawn',
   youWin: 'You win', wins: '{name} wins', draw: 'It\u2019s a draw', drawWhy: 'No one has three boards in a row.',
   again: 'Play again', backToRoom: 'Back to room', seeBoard: 'See the board', result: 'Result', waitAgain: 'Waiting for the host to start again.',
   waitRejoin: 'Waiting for {name} to rejoin', waitTitle: 'Waiting for a player to rejoin', waitText: 'The game resumes when they\u2019re back. Going back to the room ends it.',
