@@ -53,6 +53,7 @@ const BOOK = '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5
 const COPY = '<rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15H4.5A1.5 1.5 0 0 1 3 13.5v-9A1.5 1.5 0 0 1 4.5 3h9A1.5 1.5 0 0 1 15 4.5V5"/>';
 const SIGNAL = '<path d="M2.5 9a14 14 0 0 1 19 0M6 12.8a9 9 0 0 1 12 0M9.3 16.4a4.2 4.2 0 0 1 5.4 0M12 20v.01"/>';
 const CROSS = '<path d="M6 6l12 12M18 6L6 18"/>';
+const DICE = '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9v.01M15 9v.01M12 12v.01M9 15v.01M15 15v.01"/>';
 const GEAR = '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>';
 const STOP = '<circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx=".5"/>';
 const PEN = '<path d="M4 20l1-4.5L16.5 4 20 7.5 8.5 19z"/>', CROWN = '<path d="M4 18h16M4.5 14.5 3 6.5l5 3.5 4-6 4 6 5-3.5-1.5 8z"/>';
@@ -400,6 +401,14 @@ const seedOf = id => Number(id.slice(1)) - 1;
 const face = id => paintAvatar(el('.avatar'), nameOf(id), avatars[id], seedOf(id));
 const scoreOf = id => state.score[id] ?? 0;
 
+// The host chooses who starts; the other player sees the choice.
+function firstPicker(host) {
+  const option = (id, ...label) => el('button', { type: 'button', ariaPressed: String((state.pick ?? null) === id), disabled: !host, onclick: () => net.send({ t: 'first', id }) }, label);
+  const [a, b] = state.players, player = (p, i) => option(p.id, mark(i), el('span.who.w' + i, {}, p.name));
+  return el('.first-pick', {}, el('p.muted', {}, t('goesFirst')),
+    el('.segment', { role: 'group', ariaLabel: t('goesFirst') }, player(a, 0), option(null, icon(DICE), t('random')), player(b, 1)));
+}
+
 function lobby() {
   const host = state.you === state.host, online = state.players.filter(p => p.online).length;
   const act = (path, label, onclick) => el('button.act', { type: 'button', title: label, ariaLabel: label, onclick }, icon(path));
@@ -417,6 +426,7 @@ function lobby() {
       el('button.qrbtn', { type: 'button', title: t('copyLink'), ariaLabel: t('copyLink'), onclick: copyLink }, qr(), el('small.muted', {}, t('clickCopy'))),
       el('.coderow', {}, el('h1', {}, code), el('button.iconbtn', { type: 'button', title: t('copyCode'), ariaLabel: t('copyCode'), onclick: copyCode }, icon(COPY)))),
     el('ul.roster', {}, rows),
+    online === PLAYERS && firstPicker(host),
     host && el('button.btn.primary', { disabled: online < PLAYERS, onclick: () => net.send({ t: 'start' }) }, t('start')),
     online < PLAYERS ? el('p.muted', {}, t('needPlayers')) : !host && el('p.muted', {}, t('waitHost', { name: nameOf(state.host) })))));
 }

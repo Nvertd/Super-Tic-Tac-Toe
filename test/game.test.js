@@ -151,6 +151,34 @@ test('room: pause, rejoin, restart, host handover and rematches', () => {
   assert.deepEqual(room.score, {}, 'a new pair starts from zero');
 });
 
+test('room: the host chooses who goes first', () => {
+  const T = table(), { room } = T;
+  room.join(K(1), { create: true });
+  room.join(K(2), {});
+  room.message(K(2), { t: 'first', id: 'p2' });
+  assert.equal(room.pick, null, 'only the host chooses');
+  room.message(K(1), { t: 'first', id: 'p9' });
+  assert.equal(room.pick, null, 'only someone in the room');
+  for (const [id, seat] of [['p2', 1], ['p1', 0]]) {
+    room.message(K(1), { t: 'first', id });
+    assert.equal(T.last(K(2)).pick, id);
+    room.message(K(1), { t: 'start' });
+    assert.equal(room.game.turn, seat);
+    finish(room);
+    room.message(K(1), { t: 'start' });
+    assert.equal(room.game.turn, 1 - seat, 'a rematch swaps');
+    room.message(K(1), { t: 'lobby' });
+  }
+  room.message(K(1), { t: 'first', id: null });
+  const seen = new Set();
+  for (let i = 0; i < 60; i++) { room.message(K(1), { t: 'start' }); seen.add(room.game.turn); room.message(K(1), { t: 'lobby' }); }
+  assert.equal(seen.size, 2, 'random reaches both');
+  room.message(K(1), { t: 'first', id: 'p2' });
+  room.message(K(1), { t: 'kick', id: 'p2' });
+  room.join(K(3), {});
+  assert.equal(T.last(K(1)).pick, null, 'back to random when they go');
+});
+
 test('odd messages do no harm', () => {
   const { room } = table();
   room.join(K(1), { create: true });
