@@ -9,12 +9,24 @@
 //            forgetting where the move sends the other player
 //   slack    how much worse a move may be and still seem just as good
 // A crowded choice (free move) makes it miss more, as it does for people.
+//   quirk    how strongly its personality bends its judgment
 export const LEVELS = {
-  1: { sight: 1, miss: .55, tunnel: .45, slack: .12, winMiss: .1 },
-  2: { sight: 2, miss: .35, tunnel: .2, slack: .07, winMiss: 0 },
-  3: { sight: 3, miss: .18, tunnel: .08, slack: .035, winMiss: 0 },
-  4: { sight: 5, miss: .06, tunnel: .02, slack: .012, winMiss: 0 },
-  5: { sight: 40, miss: 0, tunnel: 0, slack: 0, winMiss: 0, ms: 1200 },
+  1: { sight: 1, miss: .55, tunnel: .45, slack: .12, quirk: 1, winMiss: .1 },
+  2: { sight: 2, miss: .35, tunnel: .2, slack: .07, quirk: .8, winMiss: 0 },
+  3: { sight: 3, miss: .18, tunnel: .08, slack: .035, quirk: .6, winMiss: 0 },
+  4: { sight: 5, miss: .06, tunnel: .02, slack: .012, quirk: .35, winMiss: 0 },
+  5: { sight: 40, miss: 0, tunnel: 0, slack: 0, quirk: 0, winMiss: 0, ms: 1200 },
+};
+
+// Each bot gets one at random, and the page never says which.
+//   mine, theirs   how much it cares about its own lines and about yours
+//   grudge         extra care about your lines through boards you have already won
+//   free           how much it hates giving you a free choice of board
+//   careless       how much more easily it misses what you are about to finish
+export const MOODS = {
+  greedy: { mine: .8, theirs: -.45, grudge: 0, free: -.02, careless: .5 },
+  cautious: { mine: -.45, theirs: .8, grudge: 0, free: .12, careless: -.3 },
+  vengeful: { mine: -.2, theirs: 0, grudge: 2, free: 0, careless: 0 },
 };
 
 const LINES = [0o007, 0o070, 0o700, 0o111, 0o222, 0o444, 0o421, 0o124]; // the last two are diagonals
@@ -56,7 +68,8 @@ function read(g, me) {
 }
 
 const mineOdds = new Float32Array(9), theirOdds = new Float32Array(9);
-function worth(s) { // from the bot's side, roughly -1 to 1
+const NEUTRAL = { mine: 1, theirs: 1, grudge: 0, free: .03 };
+function worth(s, w) { // from the bot's side, roughly -1 to 1
   for (let b = 0; b < 9; b++) {
     const bit = 1 << b;
     if (s.shut & bit) {
@@ -71,7 +84,7 @@ function worth(s) { // from the bot's side, roughly -1 to 1
   let v = 0;
   for (let i = 0; i < 8; i++) {
     const [a, b, c] = TRIPLES[i];
-    v += mineOdds[a] * mineOdds[b] * mineOdds[c] - theirOdds[a] * theirOdds[b] * theirOdds[c];
+    v += w.mine * mineOdds[a] * mineOdds[b] * mineOdds[c] - (w.theirs + (w.grudge && s.won[1] & LINES[i] ? w.grudge : 0)) * theirOdds[a] * theirOdds[b] * theirOdds[c];
   }
   return v;
 }
@@ -79,8 +92,9 @@ const TRIPLES = LINES.map(l => [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(i => l & 1 << 
 
 const LATE = Symbol('out of time');
 
-export function chooseMove(g, level = 3, { random = Math.random, now = () => performance.now(), ms } = {}) {
-  const me = g.turn, s = read(g, me), L = LEVELS[level] ?? LEVELS[3];
+export function chooseMove(g, level = 3, { mood, random = Math.random, now = () => performance.now(), ms } = {}) {
+  const me = g.turn, s = read(g, me), L = LEVELS[level] ?? LEVELS[3], M = MOODS[mood], q = L.quirk;
+  const w = M && q ? { mine: 1 + M.mine * q, theirs: 1 + M.theirs * q, grudge: M.grudge * q, free: .03 + M.free * q } : NEUTRAL;
   const moves = [];
   const list = into => {
     into.length = 0;
@@ -98,7 +112,7 @@ export function chooseMove(g, level = 3, { random = Math.random, now = () => per
   const crowd = moves.length > 12 ? 1.35 : 1;
   const unseen = [0, 1].map(side => Array.from({ length: 10 }, () => {
     let mask = 0;
-    for (let i = 0; i < 8; i++) if (random() < L.miss * crowd * (i > 5 ? 1.5 : 1) * (side ? 1 : .4)) mask |= 1 << i;
+    for (let i = 0; i < 8; i++) if (random() < L.miss * crowd * (i > 5 ? 1.5 : 1) * (side ? 1 + (M?.careless ?? 0) * q : .4)) mask |= 1 << i;
     return mask;
   }));
   // True when the mark at c finishes a line that the bot does not notice.
@@ -128,7 +142,7 @@ export function chooseMove(g, level = 3, { random = Math.random, now = () => per
     else if (s.shut === FULL) v = 0;
     else {
       s.next = s.shut & 1 << c ? -1 : c;
-      v = depth <= 0 ? (side ? -worth(s) : worth(s)) + (s.next < 0 ? -.03 : 0) : -search(1 - side, depth, -beta, -alpha, ply + 1);
+      v = depth <= 0 ? (side ? -worth(s, w) : worth(s, w)) - (s.next < 0 ? side ? .03 : w.free : 0) : -search(1 - side, depth, -beta, -alpha, ply + 1);
     }
     cells[b] = was; s.won[side] = won; s.shut = shut; s.next = next;
     return v;
@@ -151,7 +165,7 @@ export function chooseMove(g, level = 3, { random = Math.random, now = () => per
       if (best >= beta) { tried[side * 81 + m] += depth * depth; break; }
     }
     // Everything it could think of was overlooked: judge the board as it stands.
-    return best === -Infinity ? (side ? -worth(s) : worth(s)) : best;
+    return best === -Infinity ? (side ? -worth(s, w) : worth(s, w)) : best;
   }
 
   // An obvious win of the whole game is taken, except now and then by the weakest level.
@@ -189,8 +203,8 @@ export function chooseMove(g, level = 3, { random = Math.random, now = () => per
 export const pause = effort => 550 + effort * 1100 + Math.random() * 450;
 
 if (typeof WorkerGlobalScope !== 'undefined' && globalThis instanceof WorkerGlobalScope && typeof postMessage === 'function') {
-  onmessage = ({ data: { id, game, level } }) => {
-    const began = performance.now(), move = chooseMove(game, level);
+  onmessage = ({ data: { id, game, level, mood } }) => {
+    const began = performance.now(), move = chooseMove(game, level, { mood });
     setTimeout(() => postMessage({ id, b: move.b, c: move.c }), Math.max(0, pause(move.effort) - (performance.now() - began)));
   };
 }

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { newGame, play, canPlay, lineIn, DRAW, LINES } from '../docs/game.js';
 import { Room, cleanName } from '../docs/room.js';
 import { FIRST, SECOND, randomName } from '../docs/names.js';
-import { chooseMove } from '../docs/bot.js';
+import { chooseMove, MOODS } from '../docs/bot.js';
 import { stamped } from '../stamp.js';
 
 const rnd = n => Math.floor(Math.random() * n);
@@ -195,6 +195,7 @@ test('room: bots', () => {
   assert.equal(room.players[1].level, 3, 'odd levels become the middle one');
   room.message(K(1), { t: 'addbot' });
   assert.equal(room.players.length, 2);
+  assert.ok(MOODS[T.last(K(1)).players[1].mood], 'every bot has a personality');
   room.message(K(1), { t: 'level', level: 5 });
   assert.equal(T.last(K(1)).players[1].level, 5);
   room.offline(K(1));
@@ -218,7 +219,7 @@ test('room: bots', () => {
 test('the bot always plays legal moves and takes a won game', () => {
   for (let level = 1; level <= 5; level++) for (let r = 0; r < 4; r++) {
     const g = newGame(['a', 'b'], r % 2);
-    while (g.phase === 'play') { const m = chooseMove(g, level, { ms: 4 }); assert.ok(play(g, g.seats[g.turn], m.b, m.c)); }
+    while (g.phase === 'play') { const m = chooseMove(g, level, { ms: 4, mood: ['greedy', 'cautious', 'vengeful', undefined][r] }); assert.ok(play(g, g.seats[g.turn], m.b, m.c)); }
   }
   for (let level = 2; level <= 5; level++) for (let r = 0; r < 20; r++) {
     const g = newGame(['a', 'b']);

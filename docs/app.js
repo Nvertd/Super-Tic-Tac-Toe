@@ -577,7 +577,7 @@ function runBot() {
       net?.send({ t: 'bot', no: state.game.no, b: data.b, c: data.c });
     };
   }
-  brain.postMessage({ id, game: g, level: bot.level });
+  brain.postMessage({ id, game: g, level: bot.level, mood: bot.mood });
 }
 
 function render() {

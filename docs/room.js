@@ -8,6 +8,7 @@ export const cleanName = s => (typeof s === 'string' ? s.replace(/[^A-Za-z0-9]/g
 const cleanAvatar = s =>
   typeof s === 'string' && s.length < 40000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : '';
 
+const MOODS = ['greedy', 'cautious', 'vengeful'];
 const cleanLevel = n => (Number.isInteger(n) && n >= 1 && n <= 5 ? n : 3);
 
 export class Room {
@@ -91,7 +92,7 @@ export class Room {
       }
       case 'addbot':
         if (!isHost || g || this.players.length >= PLAYERS) return;
-        this.players.push({ key: 'bot', id: 'p' + this.nextId++, name: randomName(), avatar: '', bot: true, online: true, level: cleanLevel(msg.level) });
+        this.players.push({ key: 'bot', id: 'p' + this.nextId++, name: randomName(), avatar: '', bot: true, online: true, level: cleanLevel(msg.level), mood: MOODS[crypto.getRandomValues(new Uint8Array(1))[0] % 3] });
         break;
       case 'level': {
         const bot = this.players.find(x => x.bot);
@@ -137,7 +138,7 @@ export class Room {
 
   push() {
     this.save(this.toJSON());
-    const players = this.players.map(({ id, name, online, bot, level }) => ({ id, name, online, bot, level }));
+    const players = this.players.map(({ id, name, online, bot, level, mood }) => ({ id, name, online, bot, level, mood }));
     for (const p of this.players) if (p.online && !p.bot) {
       this.send(p.key, { t: 'state', you: p.id, host: this.host?.id, players, pick: this.players.some(x => x.id === this.pick) ? this.pick : null, game: this.game });
     }
