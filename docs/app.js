@@ -445,6 +445,9 @@ function levelPicker(bot) {
   const range = (id, [min, max], oninput) => el('input', { type: 'range', id, min, max, step: 1, oninput, onchange: save });
   const shown = el('b'), main = range('level', [1, 5], () => { traits = { ...LEVELS[main.value] }; show(); });
   main.onclick = () => { if (!levelOf(traits)) { main.oninput(); save(); } }; // back from custom to the notch it rests on
+  const dots = [1, 2, 3, 4, 5].map(() => el('i'));
+  const mainTrack = el('span.track', {}, main, el('span.notches', { ariaHidden: 'true' }, dots));
+  const fill = i => i.parentElement.style.setProperty('--fill', (i.value - i.min) / (i.max - i.min) * 100 + '%'); // colored up to the thumb
   const rows = Object.entries(TRAITS).map(([k, limits]) => {
     const value = el('b'), input = range('trait-' + k, limits, () => { traits[k] = Number(input.value); show(); });
     return { k, value, input, row: el('label.trait', {}, el('span.muted', {}, t(k)), value, el('span.track', {}, input, el('span.notches'))) };
@@ -453,11 +456,14 @@ function levelPicker(bot) {
     const level = levelOf(traits);
     if (level) store.set('level', level);
     main.value = level || Number(store.get('level')) || 3;
-    main.classList.toggle('custom', !level);
+    mainTrack.classList.toggle('custom', !level);
+    fill(main);
+    dots.forEach((d, i) => d.classList.toggle('on', i < main.value));
     shown.textContent = level || t('custom');
     main.setAttribute('aria-valuetext', shown.textContent);
     for (const { k, value, input } of rows) {
       input.value = traits[k];
+      fill(input);
       value.textContent = k !== 'sight' ? traits[k] + '%' : traits[k] === SIGHT_MAX ? t('most') : traits[k];
       input.setAttribute('aria-valuetext', value.textContent);
     }
@@ -474,8 +480,7 @@ function levelPicker(bot) {
     toggle.ariaExpanded = String(advanced);
     more.inert = !advanced;
   } }, t('advanced'), icon('<path d="M6 9l6 6 6-6"/>'));
-  return el('.level', {}, el('label.trait', {}, el('span.muted', {}, t('botLevel')), shown,
-    el('span.track', {}, main, el('span.notches', { ariaHidden: 'true' }, [1, 2, 3, 4, 5].map(() => el('i'))))), toggle, more);
+  return el('.level', {}, el('label.trait', {}, el('span.muted', {}, t('botLevel')), shown, mainTrack), toggle, more);
 }
 
 function lobby() {

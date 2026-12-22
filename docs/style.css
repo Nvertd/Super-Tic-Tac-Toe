@@ -6,6 +6,7 @@
   --bg: #36393f; --surface: #2f3136; --raise: #40444b; --ink: #f0f1f2; --muted: #b9bbbe; --line: #4f545c;
   --solid: #e3e5e8; --on-solid: #202225; --error: #ff9a8c;
   --pick: #fbc02d; --on-pick: #202225; --turn: #c950e8; --focus: #8ea1ff;
+  --accent: var(--turn);
   --x: #5cc0f5; --o: #ff9a6b;
   /* Finished boards: small marks, board tint, winning line tint, and the big mark on top */
   --won-marks: .25; --draw-marks: .35; --won-tint: 9%; --line-tint: 52%;
@@ -98,11 +99,12 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .trait { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 12px; }
 .level b { font-size: 1.125rem; font-variant-numeric: lining-nums; }
 .track { position: relative; grid-column: 1 / -1; display: grid; align-items: center; height: 40px; }
-.notches { position: absolute; left: 11px; right: 11px; height: 4px; border-radius: 2px; background: var(--line); display: flex; justify-content: space-between; align-items: center; }
+.notches { position: absolute; left: 11px; right: 11px; height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--line) 0); display: flex; justify-content: space-between; align-items: center; }
 .notches i { width: 10px; height: 10px; margin: 0 -5px; border-radius: 50%; background: var(--line); }
+.notches i.on { background: var(--accent); }
 .level input { position: relative; z-index: 1; width: 100%; height: 40px; margin: 0; appearance: none; background: none; cursor: pointer; }
 .level input::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--solid); }
-.level input.custom { opacity: .45; }
+.track.custom { opacity: .45; }
 .toggle { display: flex; align-items: center; gap: 4px; min-height: 40px; padding: 0; font-size: .9375rem; }
 .toggle svg { width: 18px; height: 18px; transition: transform .25s; }
 .toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
