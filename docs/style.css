@@ -7,6 +7,9 @@
   --solid: #e3e5e8; --on-solid: #202225; --error: #ff9a8c;
   --pick: #fbc02d; --on-pick: #202225; --turn: #c950e8; --focus: #8ea1ff;
   --x: #5cc0f5; --o: #ff9a6b;
+  /* Finished boards: small marks, board tint, winning line tint, and the big mark on top */
+  --won-marks: .16; --draw-marks: .35; --won-tint: 11%; --line-tint: 30%;
+  --big-width: 3; --big-opacity: 1; --big-size: 82%;
   --ease: cubic-bezier(.3, .7, .2, 1);
   font-family: "Red Hat Display", system-ui, sans-serif;
   color: var(--ink); background: var(--bg); font-size: 16px; line-height: 1.45;
@@ -169,12 +172,13 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .g1 { color: var(--o); --shape: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='3'%3E%3Ccircle cx='12' cy='12' r='7'/%3E%3C/svg%3E"); }
 /* Finished boards: small marks step back, the winner's mark takes over. */
 .mini.won .cell, .mini.void .cell { border-color: transparent; transition: border-color .3s; }
-.mini.won .cell .mark { opacity: .16; }
+.mini.won .cell .mark { opacity: var(--won-marks); }
 .mini.void { background: color-mix(in srgb, var(--surface) 45%, var(--bg)); }
-.mini.void .cell .mark { opacity: .35; }
-.mini.won { background: color-mix(in srgb, currentColor 11%, var(--surface)); }
-.mini.lit { background: color-mix(in srgb, currentColor 30%, var(--surface)); }
-.mark.big { position: absolute; inset: 9%; pointer-events: none; }
+.mini.void .cell .mark { opacity: var(--draw-marks); }
+.mini.won { background: color-mix(in srgb, currentColor var(--won-tint), var(--surface)); }
+.mini.lit { background: color-mix(in srgb, currentColor var(--line-tint), var(--surface)); }
+.mark.big { position: absolute; inset: calc((100% - var(--big-size)) / 2); opacity: var(--big-opacity); pointer-events: none; }
+.mark.big svg { stroke-width: var(--big-width); }
 .mark.big.draw { --wait: 200ms; }
 
 /* Yellow when you can pick, gray while the other player chooses. */

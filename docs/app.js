@@ -306,7 +306,8 @@ function quit(error) {
 }
 function endGame() {
   dialog(el('h2', {}, t('endSure')), el('p', {}, t('endText')), close => el('.row', {},
-    el('button.btn.primary', { onclick: () => { close(); net?.send({ t: 'lobby' }); } }, t('endGame')), el('button.btn', { onclick: close }, t('keepPlaying'))));
+    el('button.btn.primary.first', { onclick: close }, t('keepPlaying')), el('button.btn.danger', { onclick: () => { close(); net?.send({ t: 'lobby' }); } }, t('endGame'))))
+    .querySelector('.first').focus({ preventScroll: true }); // Enter keeps playing
 }
 function leave() {
   dialog(el('h2', {}, t('leaveSure')), el('p', {}, t(alone() ? 'leaveLast' : 'leaveText')), close => el('.row', {},
