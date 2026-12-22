@@ -186,7 +186,7 @@ function howTo() {
 
 function changeLog() {
   const day = d => new Date(d + 'T12:00').toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
-  dialog(el('h2', {}, t('changeLog')), ...CHANGES.map(c => el('section.change', {}, el('h3', {}, c.title, el('small.muted', {}, day(c.date))), el('ul', {}, c.items.map(x => el('li', {}, x))))),
+  dialog(el('h2', {}, t('changeLog')), el('ol.timeline', { tabIndex: 0 }, CHANGES.map(([date, text]) => el('li', {}, el('time.muted', { dateTime: date }, day(date)), el('span', {}, text)))),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
 }
 
