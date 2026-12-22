@@ -409,12 +409,16 @@ const seedOf = id => Number(id.slice(1)) - 1;
 const face = id => paintAvatar(el('.avatar'), nameOf(id), avatars[id], seedOf(id));
 const scoreOf = id => state.score[id] ?? 0;
 
-// The host chooses who starts; the other player sees the choice.
+// The host chooses who starts; the other player only sees the current choice.
 function firstPicker(host) {
-  const option = (id, ...label) => el('button', { type: 'button', ariaPressed: String((state.pick ?? null) === id), disabled: !host, onclick: () => net.send({ t: 'first', id }) }, label);
-  const [a, b] = state.players, player = (p, i) => option(p.id, mark(i), el('span.who.w' + i, {}, p.name));
-  return el('.first-pick', {}, el('p.muted', {}, t('goesFirst')),
-    el('.segment', { role: 'group', ariaLabel: t('goesFirst') }, player(a, 0), option(null, icon(DICE), t('random')), player(b, 1)));
+  const label = id => {
+    const i = state.players.findIndex(p => p.id === id);
+    return i < 0 ? [icon(DICE), t('random')] : [mark(i), el('span.who.w' + i, {}, state.players[i].name)];
+  };
+  const pick = state.pick ?? null, [a, b] = state.players;
+  if (!host) return el('.first-shown', {}, el('span.muted', {}, t('goesFirst')), el('span.choice', {}, label(pick)));
+  const option = id => el('button', { type: 'button', ariaPressed: String(pick === id), onclick: () => net.send({ t: 'first', id }) }, label(id));
+  return el('.first-pick', {}, el('p.muted', {}, t('goesFirst')), el('.segment', { role: 'group', ariaLabel: t('goesFirst') }, option(a.id), option(null), option(b.id)));
 }
 
 function lobby() {
