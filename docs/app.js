@@ -4,6 +4,7 @@ import { t } from './strings.js';
 import { randomName } from './names.js';
 import { GAMES_URL, REPORT_REPO } from './config.js';
 import { cleanName, NAME_MAX } from './room.js';
+import { LEVELS, SIGHT_MAX, TRAITS, cleanTraits, levelOf } from './traits.js';
 import qrcode from './vendor/qrcode.js';
 
 const BUILD = document.querySelector('meta[name=build]')?.content || 'unknown'; // changes with every update
@@ -428,16 +429,58 @@ function firstPicker(host) {
   return el('.first-pick', {}, el('p.muted', {}, t('goesFirst')), el('.segment', { role: 'group', ariaLabel: t('goesFirst') }, option(a.id), option(null), option(b.id)));
 }
 
-// Five notches. The number follows the thumb, and the level is set on release.
+// Five notches that are presets of the traits under "Advanced". Labels follow the
+// thumb, and the room hears about it on release.
+const lastTraits = () => { try { return cleanTraits(JSON.parse(store.get('traits'))); } catch { return LEVELS[3]; } };
+let advanced = false, sliding = false; // sliding: the page isn't rebuilt under a finger
+addEventListener('pointerdown', e => { sliding = !!e.target.closest?.('.level input'); });
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => setTimeout(() => { // after the slider's own change event
+  if (!sliding) return;
+  sliding = false;
+  if (state && !state.game) render();
+}));
+
 function levelPicker(bot) {
-  const shown = el('b', {}, String(bot.level));
-  const slider = el('input', { type: 'range', id: 'level', min: 1, max: 5, step: 1, value: bot.level, oninput: () => { shown.textContent = slider.value; },
-    onchange: () => { store.set('level', slider.value); net.send({ t: 'level', level: Number(slider.value) }); } });
-  return el('label.level', {}, el('span.muted', {}, t('botLevel')), shown, el('span.track', {}, slider, el('span.notches', { ariaHidden: 'true' }, [1, 2, 3, 4, 5].map(() => el('i')))));
+  let traits = { ...bot.traits };
+  const range = (id, [min, max], oninput) => el('input', { type: 'range', id, min, max, step: 1, oninput, onchange: save });
+  const shown = el('b'), main = range('level', [1, 5], () => { traits = { ...LEVELS[main.value] }; show(); });
+  main.onclick = () => { if (!levelOf(traits)) { main.oninput(); save(); } }; // back from custom to the notch it rests on
+  const rows = Object.entries(TRAITS).map(([k, limits]) => {
+    const value = el('b'), input = range('trait-' + k, limits, () => { traits[k] = Number(input.value); show(); });
+    return { k, value, input, row: el('label.trait', {}, el('span.muted', {}, t(k)), value, el('span.track', {}, input, el('span.notches'))) };
+  });
+  function show() {
+    const level = levelOf(traits);
+    if (level) store.set('level', level);
+    main.value = level || Number(store.get('level')) || 3;
+    main.classList.toggle('custom', !level);
+    shown.textContent = level || t('custom');
+    main.setAttribute('aria-valuetext', shown.textContent);
+    for (const { k, value, input } of rows) {
+      input.value = traits[k];
+      value.textContent = k !== 'sight' ? traits[k] + '%' : traits[k] === SIGHT_MAX ? t('most') : traits[k];
+      input.setAttribute('aria-valuetext', value.textContent);
+    }
+  }
+  function save() {
+    store.set('traits', JSON.stringify(traits));
+    bot.traits = { ...traits };
+    net.send({ t: 'traits', traits });
+  }
+  show();
+  const more = el('.more', { inert: !advanced }, el('div', {}, rows.map(r => r.row)));
+  const toggle = el('button.link.toggle', { type: 'button', id: 'advanced', ariaExpanded: String(advanced), onclick: () => {
+    advanced = !advanced;
+    toggle.ariaExpanded = String(advanced);
+    more.inert = !advanced;
+  } }, t('advanced'), icon('<path d="M6 9l6 6 6-6"/>'));
+  return el('.level', {}, el('label.trait', {}, el('span.muted', {}, t('botLevel')), shown,
+    el('span.track', {}, main, el('span.notches', { ariaHidden: 'true' }, [1, 2, 3, 4, 5].map(() => el('i'))))), toggle, more);
 }
 
 function lobby() {
-  const adjusting = document.activeElement?.id === 'level';
+  if (sliding && document.querySelector('.lobby')) return;
+  const focused = document.activeElement?.closest?.('.level') && document.activeElement.id;
   const host = state.you === state.host, online = state.players.filter(p => p.online).length;
   const act = (path, label, onclick) => el('button.act', { type: 'button', title: label, ariaLabel: label, onclick }, icon(path));
   const rows = state.players.map((p, i) => el('li' + (p.online ? '' : '.gone'), {}, face(p.id), el('span.who.w' + i, {}, p.name), mark(i),
@@ -447,7 +490,7 @@ function lobby() {
     p.id === state.you ? act(PEN, t('editProfile'), editProfile)
       : host && act(CROSS, t('removePlayer', { name: p.name }), () => net.send({ t: 'kick', id: p.id }))));
   while (rows.length < PLAYERS) rows.push(el('li.empty', {}, el('.avatar'), el('span.who', {}, t('openSeat')),
-    host && el('button.btn.addbot', { type: 'button', onclick: () => net.send({ t: 'addbot', level: Number(store.get('level')) || 3 }) }, t('addBot'))));
+    host && el('button.btn.addbot', { type: 'button', onclick: () => net.send({ t: 'addbot', traits: lastTraits() }) }, t('addBot'))));
   const exit = el('button.link.iconbtn', { type: 'button', title: t('leave'), ariaLabel: t('leave'), onclick: leave }, icon(EXIT));
   screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {},
     el('button.btn.howto', { type: 'button', onclick: howTo }, t('howTo')),
@@ -460,7 +503,7 @@ function lobby() {
     online === PLAYERS && firstPicker(host),
     host && el('button.btn.primary', { disabled: online < PLAYERS, onclick: () => net.send({ t: 'start' }) }, t('start')),
     online < PLAYERS ? el('p.muted', {}, t('needPlayers')) : !host && el('p.muted', {}, t('waitHost', { name: nameOf(state.host) })))));
-  if (adjusting) document.getElementById('level')?.focus(); // arrow keys keep working
+  if (focused) document.getElementById(focused)?.focus({ preventScroll: true }); // arrow keys keep working
 }
 
 // ---- Table: built once per game, then updated in place so marks can animate -
@@ -577,7 +620,7 @@ function runBot() {
       net?.send({ t: 'bot', no: state.game.no, b: data.b, c: data.c });
     };
   }
-  brain.postMessage({ id, game: g, level: bot.level, mood: bot.mood });
+  brain.postMessage({ id, game: g, traits: bot.traits, mood: bot.mood });
 }
 
 function render() {

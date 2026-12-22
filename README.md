@@ -28,7 +28,8 @@ Open the address it prints in two tabs. Each tab is a separate player.
 |---|---|
 | `docs/game.js` | Rules only |
 | `docs/room.js` | The referee: players and turns |
-| `docs/bot.js` | The bot and its 5 levels, run in the host's browser |
+| `docs/bot.js` | The bot, run in the host's browser |
+| `docs/traits.js` | The bot's traits, and the 5 levels as presets of them |
 | `docs/net.js` | Connection to the game server |
 | `docs/app.js`, `docs/style.css` | Interface |
 | `docs/strings.js` | All text |

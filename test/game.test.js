@@ -5,6 +5,7 @@ import { newGame, play, canPlay, lineIn, DRAW, LINES } from '../docs/game.js';
 import { Room, cleanName } from '../docs/room.js';
 import { FIRST, SECOND, randomName } from '../docs/names.js';
 import { chooseMove, MOODS } from '../docs/bot.js';
+import { LEVELS, levelOf } from '../docs/traits.js';
 import { stamped } from '../stamp.js';
 
 const rnd = n => Math.floor(Math.random() * n);
@@ -191,13 +192,16 @@ test('every random name fits the rules for names', () => {
 test('room: bots', () => {
   const T = table(), { room } = T;
   room.join(K(1), { create: true });
-  room.message(K(1), { t: 'addbot', level: 9 });
-  assert.equal(room.players[1].level, 3, 'odd levels become the middle one');
+  room.message(K(1), { t: 'addbot', traits: { sight: 99, miss: 'x' } });
+  assert.equal(levelOf(room.players[1].traits), 3, 'odd traits become the middle level');
   room.message(K(1), { t: 'addbot' });
   assert.equal(room.players.length, 2);
   assert.ok(MOODS[T.last(K(1)).players[1].mood], 'every bot has a personality');
-  room.message(K(1), { t: 'level', level: 5 });
-  assert.equal(T.last(K(1)).players[1].level, 5);
+  room.message(K(1), { t: 'traits', traits: LEVELS[5] });
+  assert.equal(levelOf(T.last(K(1)).players[1].traits), 5);
+  room.message(K(1), { t: 'traits', traits: { ...LEVELS[5], miss: 40 } });
+  assert.equal(levelOf(T.last(K(1)).players[1].traits), 0, 'a changed trait makes it custom');
+  assert.equal(room.players[1].traits.miss, 40);
   room.offline(K(1));
   assert.equal(room.host, undefined, 'a bot is never the host');
   room.join(K(1), {});
@@ -219,14 +223,16 @@ test('room: bots', () => {
 test('the bot always plays legal moves and takes a won game', () => {
   for (let level = 1; level <= 5; level++) for (let r = 0; r < 4; r++) {
     const g = newGame(['a', 'b'], r % 2);
-    while (g.phase === 'play') { const m = chooseMove(g, level, { ms: 4, mood: ['greedy', 'cautious', 'vengeful', undefined][r] }); assert.ok(play(g, g.seats[g.turn], m.b, m.c)); }
+    while (g.phase === 'play') { const m = chooseMove(g, LEVELS[level], { ms: 4, mood: ['greedy', 'cautious', 'vengeful', undefined][r] }); assert.ok(play(g, g.seats[g.turn], m.b, m.c)); }
   }
   for (let level = 2; level <= 5; level++) for (let r = 0; r < 20; r++) {
     const g = newGame(['a', 'b']);
     g.boards[0] = g.boards[1] = 0;
     g.cells[2][0] = g.cells[2][4] = 0;
-    const m = chooseMove(g, level, { ms: 4 });
+    const m = chooseMove(g, LEVELS[level], { ms: 4 });
     assert.deepEqual([m.b, m.c], [2, 8]);
+    const blind = chooseMove(g, { ...LEVELS[level], winMiss: 100 }, { ms: 4 });
+    assert.notDeepEqual([blind.b, blind.c], [2, 8], 'a missed win stays missed');
   }
 });
 

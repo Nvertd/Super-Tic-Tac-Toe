@@ -1,22 +1,11 @@
 // The bot. It runs in a Web Worker in the host's browser and sees only what a
 // player sees. chooseMove() is pure apart from its random numbers.
 //
-// Level 5 plays as well as it can. Lower levels are the same player with human
-// limits rather than random moves:
-//   sight    how many moves it looks ahead
-//   miss     chance of not noticing a line someone can finish (diagonals more often)
-//   tunnel   chance of a turn spent looking only at the small board in front of it,
-//            forgetting where the move sends the other player
-//   slack    how much worse a move may be and still seem just as good
+// Weaker bots are the same player with human limits rather than random moves; the
+// limits, and the 5 levels made of them, are in traits.js. This file imports
+// nothing, so its address alone decides which version a browser runs.
 // A crowded choice (free move) makes it miss more, as it does for people.
-//   quirk    how strongly its personality bends its judgment
-export const LEVELS = {
-  1: { sight: 1, miss: .55, tunnel: .45, slack: .12, quirk: 1, winMiss: .1 },
-  2: { sight: 2, miss: .35, tunnel: .2, slack: .07, quirk: .8, winMiss: 0 },
-  3: { sight: 3, miss: .18, tunnel: .08, slack: .035, quirk: .6, winMiss: 0 },
-  4: { sight: 5, miss: .06, tunnel: .02, slack: .012, quirk: .35, winMiss: 0 },
-  5: { sight: 40, miss: 0, tunnel: 0, slack: 0, quirk: 0, winMiss: 0, ms: 1200 },
-};
+const LONG = 5, THINK = 1200; // looking this far ahead gets a time limit, in ms
 
 // Each bot gets one at random, and the page never says which.
 //   mine, theirs   how much it cares about its own lines and about yours
@@ -92,8 +81,9 @@ const TRIPLES = LINES.map(l => [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(i => l & 1 << 
 
 const LATE = Symbol('out of time');
 
-export function chooseMove(g, level = 3, { mood, random = Math.random, now = () => performance.now(), ms } = {}) {
-  const me = g.turn, s = read(g, me), L = LEVELS[level] ?? LEVELS[3], M = MOODS[mood], q = L.quirk;
+export function chooseMove(g, traits, { mood, random = Math.random, now = () => performance.now(), ms } = {}) {
+  const me = g.turn, s = read(g, me), M = MOODS[mood], q = traits.personality / 100;
+  const L = { sight: traits.sight >= 7 ? 40 : traits.sight, miss: traits.miss / 100, tunnel: traits.tunnel / 100, slack: traits.slack / 500, winMiss: traits.winMiss / 100 };
   const w = M && q ? { mine: 1 + M.mine * q, theirs: 1 + M.theirs * q, grudge: M.grudge * q, free: .03 + M.free * q } : NEUTRAL;
   const moves = [];
   const list = into => {
@@ -125,7 +115,7 @@ export function chooseMove(g, level = 3, { mood, random = Math.random, now = () 
   };
 
   const tunnel = random() < L.tunnel;
-  const sight = tunnel ? 1 : L.sight, end = L.ms ? now() + (ms ?? L.ms) : Infinity;
+  const sight = tunnel ? 1 : L.sight, timed = sight >= LONG, end = timed ? now() + (ms ?? THINK) : Infinity;
   let nodes = 0;
   const tried = new Int32Array(2 * 81); // moves that cut off a search elsewhere go first
   const lists = Array.from({ length: 82 }, () => []);
@@ -168,14 +158,15 @@ export function chooseMove(g, level = 3, { mood, random = Math.random, now = () 
     return best === -Infinity ? (side ? -worth(s, w) : worth(s, w)) : best;
   }
 
-  // An obvious win of the whole game is taken, except now and then by the weakest level.
+  // An obvious win of the whole game is taken, unless the bot is one that can miss it.
   const winning = moves.filter(m => {
     const b = Math.floor(m / 9);
     return WINS[s.cells[0][b] | 1 << m % 9] && WINS[s.won[0] | 1 << b];
   });
   if (winning.length && random() >= L.winMiss) return { b: Math.floor(winning[0] / 9), c: winning[0] % 9, effort: .2 };
+  const seen = moves.filter(m => !winning.includes(m)); // a missed win must stay missed, or the search finds it again
 
-  let scored = moves.map(m => [m, 0]), depth = L.ms ? 1 : sight, reached = 0;
+  let scored = (seen.length ? seen : moves).map(m => [m, 0]), depth = timed ? 1 : sight, reached = 0;
   for (; depth <= sight; depth++) {
     try {
       let best = -Infinity;
@@ -203,8 +194,8 @@ export function chooseMove(g, level = 3, { mood, random = Math.random, now = () 
 export const pause = effort => 550 + effort * 1100 + Math.random() * 450;
 
 if (typeof WorkerGlobalScope !== 'undefined' && globalThis instanceof WorkerGlobalScope && typeof postMessage === 'function') {
-  onmessage = ({ data: { id, game, level, mood } }) => {
-    const began = performance.now(), move = chooseMove(game, level, { mood });
+  onmessage = ({ data: { id, game, traits, mood } }) => {
+    const began = performance.now(), move = chooseMove(game, traits, { mood });
     setTimeout(() => postMessage({ id, b: move.b, c: move.c }), Math.max(0, pause(move.effort) - (performance.now() - began)));
   };
 }
