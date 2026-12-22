@@ -8,8 +8,8 @@
   --pick: #fbc02d; --on-pick: #202225; --turn: #c950e8; --focus: #8ea1ff;
   --x: #5cc0f5; --o: #ff9a6b;
   /* Finished boards: small marks, board tint, winning line tint, and the big mark on top */
-  --won-marks: .16; --draw-marks: .35; --won-tint: 11%; --line-tint: 30%;
-  --big-width: 3; --big-opacity: 1; --big-size: 82%;
+  --won-marks: .25; --draw-marks: .35; --won-tint: 9%; --line-tint: 52%;
+  --big-width: 1.5; --big-opacity: .48; --big-size: 79%;
   --ease: cubic-bezier(.3, .7, .2, 1);
   font-family: "Red Hat Display", system-ui, sans-serif;
   color: var(--ink); background: var(--bg); font-size: 16px; line-height: 1.45;
