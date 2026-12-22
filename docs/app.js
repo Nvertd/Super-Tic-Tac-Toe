@@ -307,13 +307,21 @@ function quit(error) {
   home(error);
 }
 // Everything about this game in one place. Ending and leaving still ask first.
+// It closes by itself when the border has drained.
+const SETTINGS_MS = 3000;
 function settings() {
   const option = (path, label, run) => close => el('button.btn.option', { type: 'button', onclick: () => { close(); run(); } }, icon(path), label);
-  dialog(el('h2', {}, t('settings')), close => el('.options', {},
+  const d = dialog(el('h2', {}, t('settings')), close => el('.options', {},
     option(SIGNAL, t('connInfo'), connInfo)(close),
     state.you === state.host && state.game?.phase === 'play' && option(STOP, t('endGame'), endGame)(close),
     option(EXIT, t('leave'), leave)(close)),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
+  const ring = el('span.countdown', { ariaHidden: 'true' });
+  ring.innerHTML = '<svg><rect pathLength="1"/></svg>';
+  ring.style.setProperty('--ms', SETTINGS_MS + 'ms');
+  d.append(ring);
+  const timer = setTimeout(() => d.close(), SETTINGS_MS);
+  d.addEventListener('close', () => clearTimeout(timer));
 }
 function endGame() {
   dialog(el('h2', {}, t('endSure')), el('p', {}, t('endText')), close => el('.row', {},
@@ -370,7 +378,7 @@ function home(error) {
   const invited = codeFromLink(), until = Number(store.get('lastAt' + mySlot)) + BACK_MS;
   if (Date.now() >= until) store.set('last' + mySlot, '');
   const last = store.get('last' + mySlot);
-  const back = last && last !== invited && el('button.btn.primary', { onclick: () => enter(last, false) }, t('backTo', { code: last }));
+  const back = last && !invited && el('button.btn.primary', { onclick: () => enter(last, false) }, t('backTo', { code: last }));
   const create = el('button.btn' + (back ? '' : '.primary'), { onclick: () => enter(newCode(), true) }, t('createRoom'));
   const err = el('p.error', { role: 'alert', hidden: !error }, error || '');
   const draft = { ...me, changed: () => saveMe(draft) };
