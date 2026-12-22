@@ -7,7 +7,7 @@ import { pathToFileURL } from 'node:url';
 
 const root = new URL('./docs/', import.meta.url);
 const modules = ['game.js', 'net.js', 'strings.js', 'names.js', 'config.js', 'room.js', 'vendor/qrcode.js'];
-const files = ['app.js', 'style.css', ...modules];
+const files = ['app.js', 'style.css', 'bot.js', ...modules];
 
 export function stamped() {
   const hash = createHash('sha256');

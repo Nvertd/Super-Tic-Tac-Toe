@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { newGame, play, canPlay, lineIn, DRAW, LINES } from '../docs/game.js';
 import { Room, cleanName } from '../docs/room.js';
 import { FIRST, SECOND, randomName } from '../docs/names.js';
+import { chooseMove } from '../docs/bot.js';
 import { stamped } from '../stamp.js';
 
 const rnd = n => Math.floor(Math.random() * n);
@@ -185,6 +186,47 @@ test('every random name fits the rules for names', () => {
   for (const a of FIRST) for (const b of SECOND) assert.equal(cleanName(a + b), a + b);
   assert.equal(new Set(FIRST).size * new Set(SECOND).size, FIRST.length * SECOND.length);
   assert.ok(new Set(Array.from({ length: 50 }, randomName)).size > 30);
+});
+
+test('room: bots', () => {
+  const T = table(), { room } = T;
+  room.join(K(1), { create: true });
+  room.message(K(1), { t: 'addbot', level: 9 });
+  assert.equal(room.players[1].level, 3, 'odd levels become the middle one');
+  room.message(K(1), { t: 'addbot' });
+  assert.equal(room.players.length, 2);
+  room.message(K(1), { t: 'level', level: 5 });
+  assert.equal(T.last(K(1)).players[1].level, 5);
+  room.offline(K(1));
+  assert.equal(room.host, undefined, 'a bot is never the host');
+  room.join(K(1), {});
+  room.message(K(1), { t: 'first', id: 'p2' });
+  room.message(K(1), { t: 'start' });
+  room.message(K(1), { t: 'play', no: 1, b: 0, c: 0 });
+  assert.equal(room.game.last, null, 'not your turn');
+  room.message(K(1), { t: 'bot', no: 1, b: 0, c: 0 });
+  assert.deepEqual(room.game.last, [0, 0]);
+  room.message(K(1), { t: 'bot', no: 1, b: 0, c: 1 });
+  assert.deepEqual(room.game.last, [0, 0], 'no bot moves on your turn');
+  assert.equal(room.join(K(2), {}), 'playing');
+  room.message(K(1), { t: 'lobby' });
+  assert.equal(room.join(K(2), {}), null, 'a friend takes the seat of the bot');
+  assert.ok(!room.players.some(p => p.bot));
+  room.message(K(2), { t: 'bot', no: 1, b: 0, c: 1 });
+});
+
+test('the bot always plays legal moves and takes a won game', () => {
+  for (let level = 1; level <= 5; level++) for (let r = 0; r < 4; r++) {
+    const g = newGame(['a', 'b'], r % 2);
+    while (g.phase === 'play') { const m = chooseMove(g, level, { ms: 4 }); assert.ok(play(g, g.seats[g.turn], m.b, m.c)); }
+  }
+  for (let level = 2; level <= 5; level++) for (let r = 0; r < 20; r++) {
+    const g = newGame(['a', 'b']);
+    g.boards[0] = g.boards[1] = 0;
+    g.cells[2][0] = g.cells[2][4] = 0;
+    const m = chooseMove(g, level, { ms: 4 });
+    assert.deepEqual([m.b, m.c], [2, 8]);
+  }
 });
 
 test('odd messages do no harm', () => {

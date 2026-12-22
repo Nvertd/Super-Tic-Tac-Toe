@@ -296,7 +296,7 @@ function onMessage(msg) {
 // The way back to a room lasts this long after leaving it.
 const BACK_MS = 10 * 60 * 1000;
 addEventListener('pagehide', () => { if (state) store.set('lastAt' + mySlot, Date.now()); });
-const alone = () => !state.players.some(p => p.online && p.id !== state.you);
+const alone = () => !state.players.some(p => p.online && !p.bot && p.id !== state.you);
 function quit(error) {
   if (state) {
     store.set('lastAt' + mySlot, Date.now());
@@ -411,7 +411,10 @@ function home(error) {
 // ---- Lobby -----------------------------------------------------------------
 const nameOf = id => state.players.find(p => p.id === id)?.name ?? '';
 const seedOf = id => Number(id.slice(1)) - 1;
-const face = id => paintAvatar(el('.avatar'), nameOf(id), avatars[id], seedOf(id));
+const BOT_PICTURE = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="13" y="18" width="22" height="16" rx="5"/><path d="M24 18v-5M20 25v2M28 25v2M10 24v5M38 24v5"/><circle cx="24" cy="11.5" r="1.6" fill="#fff"/></svg>');
+const botHere = () => state.players.find(p => p.bot);
+const pictureOf = id => (botHere()?.id === id ? BOT_PICTURE : avatars[id]);
+const face = id => paintAvatar(el('.avatar'), nameOf(id), pictureOf(id), seedOf(id));
 
 // The host chooses who starts; the other player only sees the current choice.
 function firstPicker(host) {
@@ -425,15 +428,26 @@ function firstPicker(host) {
   return el('.first-pick', {}, el('p.muted', {}, t('goesFirst')), el('.segment', { role: 'group', ariaLabel: t('goesFirst') }, option(a.id), option(null), option(b.id)));
 }
 
+// Five notches. The number follows the thumb, and the level is set on release.
+function levelPicker(bot) {
+  const shown = el('b', {}, String(bot.level));
+  const slider = el('input', { type: 'range', id: 'level', min: 1, max: 5, step: 1, value: bot.level, oninput: () => { shown.textContent = slider.value; },
+    onchange: () => { store.set('level', slider.value); net.send({ t: 'level', level: Number(slider.value) }); } });
+  return el('label.level', {}, el('span.muted', {}, t('botLevel')), shown, el('span.track', {}, slider, el('span.notches', { ariaHidden: 'true' }, [1, 2, 3, 4, 5].map(() => el('i')))));
+}
+
 function lobby() {
+  const adjusting = document.activeElement?.id === 'level';
   const host = state.you === state.host, online = state.players.filter(p => p.online).length;
   const act = (path, label, onclick) => el('button.act', { type: 'button', title: label, ariaLabel: label, onclick }, icon(path));
   const rows = state.players.map((p, i) => el('li' + (p.online ? '' : '.gone'), {}, face(p.id), el('span.who.w' + i, {}, p.name), mark(i),
     p.id === state.host && el('span.crown', { title: t('host'), role: 'img', ariaLabel: t('host') }, icon(CROWN)),
+    p.bot && el('small.muted', {}, t('bot')),
     !p.online && el('small.muted', {}, t('offline')),
     p.id === state.you ? act(PEN, t('editProfile'), editProfile)
       : host && act(CROSS, t('removePlayer', { name: p.name }), () => net.send({ t: 'kick', id: p.id }))));
-  while (rows.length < PLAYERS) rows.push(el('li.empty', {}, el('.avatar'), el('span.who', {}, t('openSeat'))));
+  while (rows.length < PLAYERS) rows.push(el('li.empty', {}, el('.avatar'), el('span.who', {}, t('openSeat')),
+    host && el('button.btn.addbot', { type: 'button', onclick: () => net.send({ t: 'addbot', level: Number(store.get('level')) || 3 }) }, t('addBot'))));
   const exit = el('button.link.iconbtn', { type: 'button', title: t('leave'), ariaLabel: t('leave'), onclick: leave }, icon(EXIT));
   screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {},
     el('button.btn.howto', { type: 'button', onclick: howTo }, t('howTo')),
@@ -442,9 +456,11 @@ function lobby() {
       el('button.qrbtn', { type: 'button', title: t('copyLink'), ariaLabel: t('copyLink'), onclick: copyLink }, qr(), el('small.muted', {}, t('clickCopy'))),
       el('.coderow', {}, el('h1', {}, code), el('button.iconbtn', { type: 'button', title: t('copyCode'), ariaLabel: t('copyCode'), onclick: copyCode }, icon(COPY)))),
     el('ul.roster', {}, rows),
+    host && botHere() && levelPicker(botHere()),
     online === PLAYERS && firstPicker(host),
     host && el('button.btn.primary', { disabled: online < PLAYERS, onclick: () => net.send({ t: 'start' }) }, t('start')),
     online < PLAYERS ? el('p.muted', {}, t('needPlayers')) : !host && el('p.muted', {}, t('waitHost', { name: nameOf(state.host) })))));
+  if (adjusting) document.getElementById('level')?.focus(); // arrow keys keep working
 }
 
 // ---- Table: built once per game, then updated in place so marks can animate -
@@ -496,7 +512,7 @@ function drawTable() {
   const myTurn = !over && !missing && g.turn === me;
 
   T.people.forEach((P, i) => {
-    paintAvatar(P.avatar, nameOf(P.id), avatars[P.id], seedOf(P.id));
+    paintAvatar(P.avatar, nameOf(P.id), pictureOf(P.id), seedOf(P.id));
     P.name.textContent = nameOf(P.id);
     P.root.classList.toggle('turn', !over && g.turn === i);
     P.root.classList.toggle('away', !state.players.find(p => p.id === P.id)?.online);
@@ -545,7 +561,27 @@ function drawTable() {
   T.view.append(T.result);
 }
 
+// The bot thinks in the host's browser, in a worker so the page stays smooth.
+let brain, thinking = null;
+function runBot() {
+  const g = state?.game, bot = botHere();
+  if (!g || !bot || state.you !== state.host || g.phase !== 'play' || g.seats[g.turn] !== bot.id) { thinking = null; return; }
+  const id = code + ':' + g.no + ':' + g.cells.flat().filter(x => x !== null).length;
+  if (thinking === id) return;
+  thinking = id;
+  if (!brain) {
+    brain = new Worker(new URL('./bot.js?v=' + BUILD, import.meta.url), { type: 'module' });
+    brain.onmessage = ({ data }) => {
+      if (data.id !== thinking) return; // the game has moved on
+      thinking = null; // if this gets lost, the next update asks again
+      net?.send({ t: 'bot', no: state.game.no, b: data.b, c: data.c });
+    };
+  }
+  brain.postMessage({ id, game: g, level: bot.level });
+}
+
 function render() {
+  runBot();
   if (state.game) drawTable();
   else lobby();
 }

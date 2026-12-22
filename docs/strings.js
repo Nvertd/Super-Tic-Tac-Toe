@@ -7,7 +7,7 @@ const STRINGS = {
   howTo: 'How to play', rulesShort: 'Rules', settings: 'Settings', save: 'Save', cancel: 'Cancel', close: 'Close', profile: 'Your profile', editProfile: 'Edit your profile',
   copyLink: 'Copy invite link', clickCopy: 'Click to copy link', copyCode: 'Copy room code', codeCopied: 'Room code copied', copied: 'Link copied', qrLabel: 'QR code that opens the invite link for room {code}',
   goesFirst: 'Who goes first', random: 'Random', host: 'Host', offline: 'Offline', openSeat: 'Open seat', removePlayer: 'Remove {name}',
-  start: 'Start game', needPlayers: 'Invite a friend to start.', waitHost: 'Waiting for {name} to start the game.',
+  start: 'Start game', needPlayers: 'Invite a friend or add a bot to start.', addBot: 'Add a bot', bot: 'Bot', botLevel: 'Bot level', waitHost: 'Waiting for {name} to start the game.',
   yourTurn: 'Your turn', turnOf: '{name} is playing', inFrame: 'Play in the yellow board', anywhere: 'Play in any open board',
   theyFrame: 'in the outlined board', theyAnywhere: 'in any open board',
   square: 'Board {b}, square {c}', board: 'Board {b}', wonBy: 'won by {a}', drawn: 'drawn',

@@ -8,6 +8,8 @@ export const cleanName = s => (typeof s === 'string' ? s.replace(/[^A-Za-z0-9]/g
 const cleanAvatar = s =>
   typeof s === 'string' && s.length < 40000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : '';
 
+const cleanLevel = n => (Number.isInteger(n) && n >= 1 && n <= 5 ? n : 3);
+
 export class Room {
   // send(key, message) delivers to one player; save(data) persists the room.
   constructor({ send, save }, data) {
@@ -34,8 +36,8 @@ export class Room {
     if (!p) {
       if (msg.create ? this.players.length : !this.players.length) return msg.create ? 'taken' : 'missing';
       if (this.game) return 'playing';
-      if (this.players.length >= PLAYERS) { // whoever has been away longest makes room
-        const away = this.players.filter(x => !x.online).sort((a, b) => (a.leftAt ?? 0) - (b.leftAt ?? 0))[0];
+      if (this.players.length >= PLAYERS) { // whoever has been away longest makes room, then a bot
+        const away = this.players.filter(x => !x.online).sort((a, b) => (a.leftAt ?? 0) - (b.leftAt ?? 0))[0] ?? this.players.find(x => x.bot);
         if (!away) return 'full';
         this.players = this.players.filter(x => x !== away);
       }
@@ -66,7 +68,7 @@ export class Room {
 
   // The owner while they are here, otherwise whoever is.
   get host() {
-    return this.players.find(p => p.online && p.key === this.owner) ?? this.players.find(p => p.online);
+    return this.players.find(p => p.online && p.key === this.owner) ?? this.players.find(p => p.online && !p.bot);
   }
 
   // Nobody can move until both players are here.
@@ -82,6 +84,21 @@ export class Room {
       case 'play':
         if (!g || this.paused || msg.no !== g.no || !play(g, p.id, msg.b, msg.c)) return;
         break;
+      case 'bot': { // the bot thinks in the host's browser; its moves are checked like any other
+        const bot = g && this.players.find(x => x.bot && x.id === g.seats[g.turn]);
+        if (!isHost || !bot || this.paused || msg.no !== g.no || !play(g, bot.id, msg.b, msg.c)) return;
+        break;
+      }
+      case 'addbot':
+        if (!isHost || g || this.players.length >= PLAYERS) return;
+        this.players.push({ key: 'bot', id: 'p' + this.nextId++, name: randomName(), avatar: '', bot: true, online: true, level: cleanLevel(msg.level) });
+        break;
+      case 'level': {
+        const bot = this.players.find(x => x.bot);
+        if (!isHost || g || !bot) return;
+        bot.level = cleanLevel(msg.level);
+        break;
+      }
       case 'profile':
         this.setProfile(p, msg);
         this.sendAvatars();
@@ -120,8 +137,8 @@ export class Room {
 
   push() {
     this.save(this.toJSON());
-    const players = this.players.map(({ id, name, online }) => ({ id, name, online }));
-    for (const p of this.players) if (p.online) {
+    const players = this.players.map(({ id, name, online, bot, level }) => ({ id, name, online, bot, level }));
+    for (const p of this.players) if (p.online && !p.bot) {
       this.send(p.key, { t: 'state', you: p.id, host: this.host?.id, players, pick: this.players.some(x => x.id === this.pick) ? this.pick : null, game: this.game });
     }
   }
@@ -129,6 +146,6 @@ export class Room {
   // Pictures are bulky, so they travel only when someone joins or changes one.
   sendAvatars() {
     const avatars = Object.fromEntries(this.players.map(p => [p.id, p.avatar]));
-    for (const p of this.players) if (p.online) this.send(p.key, { t: 'avatars', avatars });
+    for (const p of this.players) if (p.online && !p.bot) this.send(p.key, { t: 'avatars', avatars });
   }
 }
