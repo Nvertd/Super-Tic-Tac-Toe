@@ -1,0 +1,166 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { newGame, play, canPlay, lineIn, DRAW, LINES } from '../docs/game.js';
+import { Room, cleanName } from '../docs/room.js';
+import { stamped } from '../stamp.js';
+
+const rnd = n => Math.floor(Math.random() * n);
+const moves = g => g.cells.flatMap((cells, b) => (canPlay(g, b) ? cells.flatMap((x, c) => (x === null ? [[b, c]] : [])) : []));
+
+test('a square sends the opponent to the matching board', () => {
+  const g = newGame(['a', 'b']);
+  assert.equal(play(g, 'b', 0, 0), false, 'out of turn');
+  assert.equal(play(g, 'a', 4, 2), true);
+  assert.equal(g.next, 2);
+  assert.equal(play(g, 'b', 4, 0), false, 'wrong board');
+  assert.equal(play(g, 'b', 2, 4), true);
+  assert.equal(play(g, 'a', 4, 2), false, 'square taken');
+  for (const bad of [[9, 0], [-1, 0], [4, 9], [4.5, 1], ['4', 1], [undefined, 1], [4, null]]) assert.equal(play(g, 'a', ...bad), false);
+  assert.equal(play(g, 'a', 4, 4), true, 'can send back to the same board');
+  assert.equal(g.next, 4);
+});
+
+test('being sent to a finished board gives a free choice', () => {
+  for (const done of [0, 1, DRAW]) {
+    const g = newGame(['a', 'b']);
+    g.boards[2] = done;
+    play(g, 'a', 4, 2);
+    assert.equal(g.next, null);
+    assert.equal(play(g, 'b', 2, 0), false, 'finished boards stay closed');
+    assert.equal(play(g, 'b', 7, 0), true);
+  }
+  const g = newGame(['a', 'b']); // winning a board with the square that points at itself
+  g.cells[4][3] = g.cells[4][5] = 0;
+  play(g, 'a', 4, 4);
+  assert.equal(g.boards[4], 0);
+  assert.equal(g.next, null);
+});
+
+test('drawn boards help nobody, and a full table without a line is a draw', () => {
+  assert.equal(lineIn([DRAW, DRAW, DRAW, null, null, null, null, null, null]), null);
+  const g = newGame(['a', 'b']);
+  g.boards = [0, 1, 0, 0, 1, 1, 1, 0, null];
+  g.cells[8] = [0, 1, 0, 0, 1, 1, 1, 0, null];
+  assert.equal(play(g, 'a', 8, 8), true);
+  assert.deepEqual([g.boards[8], g.phase, g.winner, g.next], [DRAW, 'over', null, null]);
+});
+
+test('every line on the big board wins, for either player', () => {
+  for (const line of LINES) for (const who of [0, 1]) {
+    const g = newGame(['a', 'b'], who), [x, y, z] = line;
+    g.boards[x] = g.boards[y] = who;
+    g.cells[z][0] = g.cells[z][1] = who;
+    assert.ok(play(g, 'ab'[who], z, 2));
+    assert.deepEqual([g.phase, g.winner, g.line], ['over', who, line]);
+    assert.equal(play(g, 'ab'[1 - who], 0, 0), false, 'nothing after the end');
+  }
+});
+
+test('5000 random games always finish correctly', () => {
+  const ends = { 0: 0, 1: 0, null: 0 };
+  for (let r = 0; r < 5000; r++) {
+    const g = newGame(['a', 'b'], r % 2);
+    let n = 0;
+    while (g.phase === 'play') {
+      const all = moves(g);
+      assert.ok(all.length, 'there is always a move');
+      assert.ok(play(g, g.seats[g.turn], ...all[rnd(all.length)]));
+      assert.ok(++n <= 81);
+    }
+    g.boards.forEach((b, i) => {
+      const l = lineIn(g.cells[i]);
+      if (b === 0 || b === 1) assert.equal(g.cells[i][l[0]], b);
+      else assert.equal(l, null);
+    });
+    ends[g.winner]++;
+  }
+  assert.ok(ends[0] && ends[1] && ends.null, JSON.stringify(ends));
+});
+
+const K = n => ('key' + n).padEnd(20, 'x');
+function table() {
+  const got = {};
+  const room = new Room({ send: (k, m) => { (got[k] ??= []).push(structuredClone(m)); }, save: d => { room_.saved = JSON.parse(JSON.stringify(d)); } });
+  const room_ = { room, got, last: k => got[k].filter(m => m.t === 'state').at(-1) };
+  return room_;
+}
+const finish = room => { while (room.game.phase === 'play') { const g = room.game, all = moves(g), [b, c] = all[rnd(all.length)]; room.message(room.players.find(p => p.id === g.seats[g.turn]).key, { t: 'play', no: g.no, b, c }); } };
+
+test('room: joining, limits and refusals', () => {
+  const { room, got } = table();
+  assert.equal(room.join(K(1), {}), 'missing');
+  assert.equal(room.join('short', { create: true }), 'bad');
+  assert.equal(room.join(K(1), { create: true, name: 'A!n n' }), null);
+  assert.equal(room.players[0].name, 'Ann');
+  assert.equal(room.join(K(2), { create: true }), 'taken');
+  room.message(K(1), { t: 'start' });
+  assert.equal(room.game, null, 'needs two');
+  assert.equal(room.join(K(2), { name: '小明' }), null);
+  assert.equal(room.join(K(3), {}), 'full');
+  room.message(K(2), { t: 'start' });
+  assert.equal(room.game, null, 'only the host starts');
+  assert.ok(!JSON.stringify(Object.values(got)).includes(K(1)), 'keys stay private');
+  room.offline(K(2));
+  assert.equal(room.join(K(3), {}), null, 'an empty seat can be taken');
+  assert.deepEqual(room.players.map(p => p.key), [K(1), K(3)]);
+  room.message(K(3), { t: 'kick', id: 'p1' });
+  assert.equal(room.players.length, 2);
+  room.message(K(1), { t: 'kick', id: 'p3' });
+  assert.equal(room.players.length, 1);
+  assert.equal(got[K(3)].at(-1).code, 'removed');
+});
+
+test('room: pause, rejoin, restart, host handover and rematches', () => {
+  const T = table(), { room } = T;
+  room.join(K(1), { create: true, name: 'A' });
+  room.join(K(2), { name: 'B' });
+  room.message(K(1), { t: 'start' });
+  const turnKey = () => room.players.find(p => p.id === room.game.seats[room.game.turn]).key;
+  room.message(turnKey(), { t: 'play', no: 1, b: 4, c: 4 });
+  assert.equal(room.game.cells[4].filter(x => x !== null).length, 1);
+  room.message(turnKey(), { t: 'play', no: 99, b: 4, c: 0 });
+  assert.equal(room.game.cells[4][0], null, 'moves for another game are ignored');
+  room.offline(K(1));
+  assert.equal(T.last(K(2)).host, 'p2');
+  assert.equal(room.join(K(3), {}), 'playing');
+  const before = JSON.stringify(room.game);
+  room.message(turnKey(), { t: 'play', no: 1, b: 4, c: 0 });
+  assert.equal(JSON.stringify(room.game), before, 'paused');
+  room.join(K(1), { name: 'A' });
+  assert.equal(T.last(K(2)).host, 'p1', 'the owner gets the room back');
+  assert.equal(new Room({ send() {}, save() {} }, T.saved).game.cells[4][4], room.game.cells[4][4], 'survives a restart');
+  finish(room);
+  let wins = 0, first = room.first;
+  for (let i = 0; i < 12; i++) {
+    wins = Object.values(room.score).reduce((a, b) => a + b, 0);
+    room.message(K(1), { t: 'start' });
+    assert.notEqual(room.first, first, 'players take turns starting');
+    assert.deepEqual(room.game.seats, ['p1', 'p2'], 'marks stay the same');
+    first = room.first;
+    finish(room);
+    assert.equal(Object.values(room.score).reduce((a, b) => a + b, 0), wins + (room.game.winner === null ? 0 : 1));
+  }
+  room.message(K(2), { t: 'lobby' });
+  assert.ok(room.game, 'only the host goes back');
+  room.message(K(1), { t: 'lobby' });
+  assert.equal(room.game, null);
+  assert.equal(T.got[K(2)].filter(m => m.t === 'notice').length, 1);
+  room.offline(K(2));
+  room.join(K(3), {});
+  assert.deepEqual(room.score, {}, 'a new pair starts from zero');
+});
+
+test('odd messages do no harm', () => {
+  const { room } = table();
+  room.join(K(1), { create: true });
+  room.join(K(2), {});
+  room.message(K(1), { t: 'start' });
+  for (const m of [null, 5, {}, { t: 'x' }, { t: 'play' }, { t: 'play', no: 1, b: {}, c: [] }, { t: '__proto__' }, { t: 'kick' }]) for (const k of [K(1), K(2), K(9)]) room.message(k, m);
+  assert.equal(room.game.last, null);
+  assert.equal(cleanName({}), '');
+});
+
+test('the page carries the tag of its current files', () => {
+  assert.equal(readFileSync(new URL('../docs/index.html', import.meta.url), 'utf8'), stamped(), 'run npm run stamp');
+});
