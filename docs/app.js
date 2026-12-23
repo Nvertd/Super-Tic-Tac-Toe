@@ -235,9 +235,17 @@ function howTo() {
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
 }
 
+// The build number, wherever it shows, with the change log beside it.
+const buildLine = (text = `build ${BUILD}`) => el('.build', {}, el('small.muted', {}, text),
+  el('button.logbtn', { type: 'button', title: t('changeLog'), ariaLabel: t('changeLog'), onclick: e => { e.currentTarget.closest('dialog')?.close(); changeLog(); } }, icon(HISTORY)));
+// A timeline: a date is written once, on the first change of its day, and a build on its first entry.
 function changeLog() {
   const day = d => new Date(d + 'T12:00').toLocaleDateString(language(), { month: language() === 'en' ? 'short' : 'numeric', day: 'numeric', year: 'numeric' });
-  dialog(el('h2', {}, t('changeLog')), el('ol.timeline', { tabIndex: 0 }, CHANGES.map(({ date, ...text }, i) => el('li', {}, el('time.muted', { dateTime: date }, date === CHANGES[i - 1]?.date ? '' : day(date)), el('span', {}, text[language()])))),
+  let shown;
+  dialog(el('h2', {}, t('changeLog')), el('ol.timeline', { tabIndex: 0 }, CHANGES.flatMap(({ date, items }) => items.map((x, i) => {
+    const same = shown === (shown = x.build);
+    return el('li', {}, el('.when', {}, !i && el('time', { dateTime: date }, day(date)), !same && el('small', {}, x.build)), el('span', {}, x[language()]));
+  }))),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
 }
 
@@ -320,7 +328,7 @@ function connecting() {
   const more = el('details', {}, el('summary', {}, t('details')), log);
   const copy = el('button.btn', { onclick: copyReport }, t('copyReport')), send = sendButton('.primary'), privacy = el('small.muted', {}, t('reportNote'));
   screen(el('.home', {}, el('div.homebox', {}, el('h2', {}, t('connecting')), el('ol.steps', {}, steps), why, tries, more,
-    el('.row', {}, send, copy, el('button.btn', { onclick: () => quit() }, t('cancel'))), privacy, el('small.muted', {}, `v${VERSION} \u00b7 ${BUILD}`))));
+    el('.row', {}, send, copy, el('button.btn', { onclick: () => quit() }, t('cancel'))), privacy, buildLine(`v${VERSION} \u00b7 ${BUILD}`))));
   let best = 0; // the furthest any attempt got says most about the cause
   const paint = () => {
     if (!log.isConnected) { clearInterval(tick); trace.onChange = null; return; }
@@ -380,10 +388,9 @@ function settings() {
   const option = (path, label, run, cls = '') => close => el('button.btn.option' + cls, { type: 'button', onclick: () => { close(); run(); } }, icon(path), label);
   const d = dialog(el('h2', {}, t('settings')), close => el('.options', {},
     option(SIGNAL, t('connInfo'), connInfo)(close),
-    option(HISTORY, t('changeLog'), changeLog)(close),
     state.you === state.host && state.game?.phase === 'play' && option(STOP, t('endGame'), endGame)(close),
     option(EXIT, t('leave'), leave, '.danger')(close)),
-    el('small.muted.build', {}, `build ${BUILD}`),
+    buildLine(),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
   const ring = el('span.countdown', { ariaHidden: 'true' });
   ring.innerHTML = '<svg><rect pathLength="1"/></svg>';
@@ -512,7 +519,7 @@ function home(error) {
     err.hidden = false;
   };
   screen(el('.home.start', {}, el('.corner.left', {}, el('a.link.iconbtn', { href: GAMES_URL, title: t('allGames'), ariaLabel: t('allGames') }, icon(HOUSE))),
-    el('.corner', {}, fullButton(), languageButton(), themeButton()), el('.corner.bottom', {}, el('button.link.iconbtn', { type: 'button', title: t('changeLog'), ariaLabel: t('changeLog'), onclick: changeLog }, icon(HISTORY))), el('div.homebox.split', {},
+    el('.corner', {}, fullButton(), languageButton(), themeButton()), el('div.homebox.split', {},
     el('.brand', {}, miniature([0, 1, null, 1, 0, 1, null, 1, 0], [0, 4, 8], true), el('h1', {}, t('title')), credit(), el('p', {}, t('tagline'))),
     el('.setup', {}, profileFields(draft), err,
     el('.actions', {},
@@ -521,7 +528,7 @@ function home(error) {
         ? el('button.btn.primary', { onclick: () => enter(invited, false) }, t('joinRoom', { code: invited }))
         : [create, debugSetting(),
            el('form.joinrow', { onsubmit: join }, field, el('button.btn', {}, t('join')))],
-      el('button.btn', { onclick: howTo }, t('howTo'))), el('small.muted.build', {}, `build ${BUILD}`)))));
+      el('button.btn', { onclick: howTo }, t('howTo'))), buildLine()))));
   if (back) watchBack(back, last, until, () => create.classList.add('primary'));
 }
 

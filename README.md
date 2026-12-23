@@ -42,7 +42,7 @@ key is kept in the page. Saved logs are public. They list players as p1 and p2, 
 | `docs/addressbar.js` | Keeps the address bar shrunk on iPhones, shared with the other games |
 | `docs/debuglog.js` | Debug mode's log entries and the files made from them, shared with the other games |
 | `docs/tips.js` | Quick labels for icons under the mouse |
-| `docs/changelog.js` | The change log on the home page |
+| `docs/changelog.js` | The change log, opened from the icon beside the build number |
 | `docs/net.js` | Connection to the game server |
 | `docs/app.js`, `docs/style.css` | Interface |
 | `docs/strings.js` | All text |

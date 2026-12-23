@@ -244,7 +244,15 @@ test('every language has the same texts', () => {
     assert.deepEqual(Object.keys(texts).sort(), Object.keys(STRINGS.en).sort(), tag);
     for (const k in texts) assert.equal(holes(texts[k]), holes(STRINGS.en[k]), `${tag} ${k}`);
     assert.equal(texts.rules.length, STRINGS.en.rules.length);
-    assert.ok(CHANGES.every(c => c[tag]), tag);
+  }
+});
+
+test('change log: newest first, and complete in every language', () => {
+  const dates = CHANGES.map(c => c.date);
+  assert.deepEqual(dates, [...new Set(dates)].sort().reverse());
+  for (const x of CHANGES.flatMap(c => c.items)) {
+    for (const tag of Object.keys(STRINGS)) assert.ok(x[tag], x.en + ' ' + tag);
+    assert.match(x.build, /^[0-9a-f]{7}$/, x.en + ': run `npm run stamp`');
   }
 });
 
