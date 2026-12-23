@@ -248,6 +248,7 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 /* ---- Dialogs, toast ---- */
 dialog { border: 0; border-radius: 18px; padding: 28px; width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; color: var(--ink); background: var(--surface); }
 dialog:focus { outline: none; }
+.steps-tip { display: grid; gap: 8px; padding-left: 22px; }
 .options { display: grid; gap: 10px; }
 .option { display: flex; align-items: center; gap: 12px; min-height: 52px; background: var(--raise); }
 .option:hover { background: var(--line); }

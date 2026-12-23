@@ -86,6 +86,33 @@ function miniature(boards, line, drawIn) {
   }));
 }
 
+// Full screen, where the browser allows it. iPhones don't, so there the button leads to
+// the Home Screen, from where the game opens without the browser's bars.
+const ENTER_FULL = '<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>', LEAVE_FULL = '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>';
+const fromHomeScreen = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const isFull = () => !!(document.fullscreenElement ?? document.webkitFullscreenElement);
+function paintFull(b) {
+  b.replaceChildren(icon(isFull() ? LEAVE_FULL : ENTER_FULL));
+  b.title = b.ariaLabel = t(isFull() ? 'leaveFull' : 'fullScreen');
+}
+for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, () => document.querySelectorAll('.full').forEach(paintFull));
+async function toggleFull() {
+  const d = document, page = d.documentElement;
+  try { await (isFull() ? (d.exitFullscreen ?? d.webkitExitFullscreen).call(d) : (page.requestFullscreen ?? page.webkitRequestFullscreen).call(page)); } catch { /* the browser said no */ }
+}
+// A share sheet opened by a page has no "Add to Home Screen", so this points to the browser's own.
+function homeScreenTip() {
+  dialog(el('h2', {}, t('fullScreen')), el('ol.steps-tip', {}, t('homeScreenSteps').map(x => el('li', {}, x))),
+    state && el('p.muted', {}, t('homeScreenRoom')), // the Home Screen app keeps its own name and seat
+    close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
+}
+function fullButton() {
+  const can = document.fullscreenEnabled ?? document.webkitFullscreenEnabled;
+  if (fromHomeScreen || (!can && !/iPhone|iPod/.test(navigator.userAgent))) return null;
+  const b = el('button.link.iconbtn.full', { type: 'button', onclick: can ? toggleFull : homeScreenTip });
+  paintFull(b);
+  return b;
+}
 function themeButton() {
   const root = document.documentElement;
   const b = el('button.link.iconbtn', { type: 'button', onclick: () => {
@@ -406,7 +433,7 @@ function home(error) {
     err.hidden = false;
   };
   screen(el('.home.start', {}, el('.corner.left', {}, el('a.link.iconbtn', { href: GAMES_URL, title: t('allGames'), ariaLabel: t('allGames') }, icon(HOUSE))),
-    el('.corner', {}, themeButton()), el('.corner.bottom', {}, el('button.link.iconbtn', { type: 'button', title: t('changeLog'), ariaLabel: t('changeLog'), onclick: changeLog }, icon(HISTORY))), el('div.homebox.split', {},
+    el('.corner', {}, fullButton(), themeButton()), el('.corner.bottom', {}, el('button.link.iconbtn', { type: 'button', title: t('changeLog'), ariaLabel: t('changeLog'), onclick: changeLog }, icon(HISTORY))), el('div.homebox.split', {},
     el('.brand', {}, miniature([0, 1, null, 1, 0, 1, null, 1, 0], [0, 4, 8], true), el('h1', {}, t('title')), credit(), el('p', {}, t('tagline'))),
     el('.setup', {}, profileFields(draft), err,
     el('.actions', {},
@@ -515,7 +542,7 @@ function lobby() {
   const exit = el('button.link.iconbtn', { type: 'button', title: t('leave'), ariaLabel: t('leave'), onclick: leave }, icon(EXIT));
   screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {},
     el('button.btn.howto', { type: 'button', onclick: howTo }, t('howTo')),
-    el('button.link.iconbtn', { type: 'button', title: t('connInfo'), ariaLabel: t('connInfo'), onclick: connInfo }, icon(SIGNAL)), themeButton()), el('div.homebox', {},
+    el('button.link.iconbtn', { type: 'button', title: t('connInfo'), ariaLabel: t('connInfo'), onclick: connInfo }, icon(SIGNAL)), fullButton(), themeButton()), el('div.homebox', {},
     el('.share', {},
       el('button.qrbtn', { type: 'button', title: t('copyLink'), ariaLabel: t('copyLink'), onclick: copyLink }, qr(), el('small.muted', {}, t('clickCopy'))),
       el('.coderow', {}, el('h1', {}, code), el('button.iconbtn', { type: 'button', title: t('copyCode'), ariaLabel: t('copyCode'), onclick: copyCode }, icon(COPY)))),
@@ -544,7 +571,7 @@ function buildTable(g) {
   });
   T.status = el('.status', { role: 'status' });
   T.view = el('.game', {},
-    el('header.top', {}, tool(BOOK, t('rulesShort'), howTo), tool(GEAR, t('settings'), settings), themeButton()),
+    el('header.top', {}, tool(BOOK, t('rulesShort'), howTo), tool(GEAR, t('settings'), settings), fullButton(), themeButton()),
     el('.table', {}, T.people.map(P => P.root), T.status, T.board));
   screen(T.view);
   return T;
