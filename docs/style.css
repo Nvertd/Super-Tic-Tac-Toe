@@ -12,7 +12,7 @@
   --won-marks: .25; --draw-marks: .35; --won-tint: 9%; --line-tint: 52%;
   --big-width: 1.5; --big-opacity: .48; --big-size: 79%;
   --ease: cubic-bezier(.3, .7, .2, 1);
-  font-family: "Red Hat Display", system-ui, sans-serif;
+  font-family: "Red Hat Display", var(--cjk, system-ui), system-ui, sans-serif;
   color: var(--ink); background: var(--bg); font-size: 16px; line-height: 1.45;
 }
 [data-theme="light"] {
@@ -25,6 +25,7 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 * { margin: 0; }
+:root:lang(zh-Hant) { --cjk: "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", "Microsoft JhengHei"; line-break: strict; }
 [hidden] { display: none !important; }
 body { min-height: 100dvh; -webkit-tap-highlight-color: transparent; }
 button, input { font: inherit; color: inherit; }
@@ -126,6 +127,11 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 
 .corner { position: absolute; top: 8px; right: 16px; display: flex; }
 .start { position: relative; padding-bottom: 60px; }
+.language { position: relative; }
+.menu { position: absolute; right: 0; top: 100%; z-index: 12; display: grid; min-width: 150px; padding: 6px; border-radius: 12px; background: var(--surface); box-shadow: 0 0 0 1.5px var(--line), 0 14px 40px #0008; }
+.menu button { min-height: 44px; padding: 0 14px; border-radius: 8px; text-align: left; font-weight: 700; }
+.menu button:hover { background: var(--raise); }
+.menu button[aria-pressed="true"] { background: var(--line); }
 .corner.bottom { top: auto; bottom: 8px; }
 .timeline { list-style: none; padding: 0; max-height: min(56dvh, 440px); overflow-y: auto; overscroll-behavior: contain; }
 .timeline li { display: grid; grid-template-columns: 92px 14px minmax(0, 1fr); gap: 0 12px; align-items: center; min-height: 60px; }
@@ -309,6 +315,13 @@ dialog dt { font-weight: 800; }
   .frame { --out: 4px; border-width: 2.5px; border-radius: 11px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; } }
+
+/* Room for one more icon at the top of the room page on small phones. */
+@media (max-width: 420px) {
+  .lobby .corner { right: 8px; }
+  .lobby .corner.left { right: auto; left: 8px; }
+  .lobby .corner:not(.left) .iconbtn { min-width: 38px; padding: 0; }
+}
 
 /* ---- iPhones: a tall page behind the table keeps the address bar shrunk (addressbar.js) ---- */
 .barstop { display: none; position: absolute; left: 0; width: 1px; height: 1px; scroll-snap-align: start; scroll-snap-stop: always; }

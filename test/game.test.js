@@ -6,6 +6,8 @@ import { Room, cleanName } from '../docs/room.js';
 import { FIRST, SECOND, randomName } from '../docs/names.js';
 import { chooseMove, MOODS } from '../docs/bot.js';
 import { LEVELS, levelOf } from '../docs/traits.js';
+import { STRINGS } from '../docs/strings.js';
+import { CHANGES } from '../docs/changelog.js';
 import { stamped } from '../stamp.js';
 
 const rnd = n => Math.floor(Math.random() * n);
@@ -233,6 +235,16 @@ test('the bot always plays legal moves and takes a won game', () => {
     assert.deepEqual([m.b, m.c], [2, 8]);
     const blind = chooseMove(g, { ...LEVELS[level], winMiss: 100 }, { ms: 4 });
     assert.notDeepEqual([blind.b, blind.c], [2, 8], 'a missed win stays missed');
+  }
+});
+
+test('every language has the same texts', () => {
+  const holes = s => (JSON.stringify(s).match(/\{\w+\}/g) ?? []).sort().join();
+  for (const [tag, texts] of Object.entries(STRINGS)) {
+    assert.deepEqual(Object.keys(texts).sort(), Object.keys(STRINGS.en).sort(), tag);
+    for (const k in texts) assert.equal(holes(texts[k]), holes(STRINGS.en[k]), `${tag} ${k}`);
+    assert.equal(texts.rules.length, STRINGS.en.rules.length);
+    assert.ok(CHANGES.every(c => c[tag]), tag);
   }
 });
 
