@@ -22,6 +22,15 @@ one Durable Object per room checks every move. Its address is in `docs/config.js
 
 Open the address it prints in two tabs. Each tab is a separate player.
 
+## Debug mode
+
+Turn on **Debug mode** when creating a room to record what happens in it. The host can
+then open **Debug log**, in the room, at the table or on the end screen. The log is split
+into entries, named by the time they began. A new one begins after a game ends or a player
+leaves the room. The host picks one or more and downloads them, or saves them as a file in
+`logs/` on the `debug-logs` branch. GitHub asks the host to confirm the save, so no access
+key is kept in the page. Saved logs are public. They list players as p1 and p2, never by name.
+
 ## Where things are
 
 | File | What it does |
@@ -31,6 +40,7 @@ Open the address it prints in two tabs. Each tab is a separate player.
 | `docs/bot.js` | The bot, run in the host's browser |
 | `docs/traits.js` | The bot's traits, and the 5 levels as presets of them |
 | `docs/addressbar.js` | Keeps the address bar shrunk on iPhones, shared with the other games |
+| `docs/debuglog.js` | Debug mode's log entries and the files made from them, shared with the other games |
 | `docs/changelog.js` | The change log on the home page |
 | `docs/net.js` | Connection to the game server |
 | `docs/app.js`, `docs/style.css` | Interface |

@@ -3,7 +3,7 @@
 import { WORKER_URL } from './config.js';
 
 // Raise this whenever the messages between page and server change.
-export const VERSION = 4;
+export const VERSION = 5;
 
 // A plain list of what happened while connecting. It never contains names, keys
 // or network addresses, so it is safe to paste into a chat.
@@ -53,7 +53,7 @@ export async function playersHere(code) {
   } catch { return null; }
 }
 
-export function connect({ code, key, profile, create, onMessage, onStatus }) {
+export function connect({ code, key, profile, create, debug, onMessage, onStatus }) {
   const url = roomUrl(code);
   url.protocol = url.protocol.replace('http', 'ws');
   let ws, seen, closed = false, retry;
@@ -76,7 +76,7 @@ export function connect({ code, key, profile, create, onMessage, onStatus }) {
       if (mine !== ws) return;
       note('server reached');
       stage(1);
-      mine.send(JSON.stringify({ t: 'hello', key, create, v: VERSION, ...profile() }));
+      mine.send(JSON.stringify({ t: 'hello', key, create, debug, v: VERSION, ...profile() }));
     };
     ws.onmessage = e => {
       if (mine !== ws || closed) return;

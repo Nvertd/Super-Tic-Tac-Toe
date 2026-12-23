@@ -248,6 +248,50 @@ test('every language has the same texts', () => {
   }
 });
 
+test('debug log: off by default, host only, no names, keys or bot personality', () => {
+  for (const debug of [undefined, true]) {
+    const T = table(), { room, got } = T;
+    room.join(K(1), { name: 'Secretname', create: true, debug });
+    room.join(K(2), { name: 'Secretname', debug: true });
+    room.message(K(2), { t: 'note', text: 'device\n1x1' });
+    for (const i of [1, 2]) room.message(K(i), { t: 'log' });
+    assert.ok(!got[K(2)].some(m => m.t === 'log'));
+    const log = got[K(1)].find(m => m.t === 'log');
+    if (!debug) { assert.equal(log, undefined); assert.equal(room.logs.entries.length, 0); continue; }
+    room.message(K(1), { t: 'kick', id: 'p2' });
+    room.message(K(1), { t: 'addbot' });
+    room.message(K(1), { t: 'start' });
+    const text = JSON.stringify(room.logs.entries);
+    assert.match(text, /p2 device 1x1/);
+    assert.match(text, /first p\d, bot/);
+    assert.ok(!/Secretname|greedy|cautious|vengeful/.test(text) && !text.includes(K(1)));
+  }
+});
+
+test('debug log: a new entry after a game ends or a player leaves, not after a reload', () => {
+  const T = table(), { room } = T, logs = () => room.logs.entries;
+  room.join(K(1), { create: true, debug: true });
+  room.join(K(2), {});
+  room.message(K(1), { t: 'start' });
+  room.offline(K(2));
+  room.join(K(2), {});
+  finish(room);
+  assert.equal(logs().length, 1);
+  assert.match(logs()[0].lines.at(-1), /(win p\d|draw)$/);
+  room.message(K(1), { t: 'start' });
+  assert.equal(logs().length, 2);
+  room.message(K(2), { t: 'leave' });
+  room.offline(K(2)); // the connection closes right after
+  assert.match(logs()[1].lines.at(-1), /p2 left$/);
+  room.join(K(2), {});
+  assert.equal(logs().length, 3);
+  assert.match(logs()[2].lines[0], /game 2 play/);
+  room.message(K(1), { t: 'lobby' });
+  room.message(K(1), { t: 'start' });
+  assert.equal(logs().length, 4);
+  assert.deepEqual(new Room({ send() {}, save() {} }, T.saved).logs.toJSON(), room.logs.toJSON());
+});
+
 test('odd messages do no harm', () => {
   const { room } = table();
   room.join(K(1), { create: true });

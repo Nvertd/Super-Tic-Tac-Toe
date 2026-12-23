@@ -2,7 +2,8 @@ import { DRAW, PLAYERS, canPlay } from './game.js';
 import { connect, playersHere, trace, VERSION } from './net.js';
 import { t, LANGUAGES, language, setLanguage } from './strings.js';
 import { randomName } from './names.js';
-import { GAMES_URL, REPORT_REPO } from './config.js';
+import { entryName, githubLink, logFile } from './debuglog.js';
+import { GAMES_URL, LOG_BRANCH, REPORT_REPO } from './config.js';
 import { cleanName, NAME_MAX } from './room.js';
 import { CHANGES } from './changelog.js';
 import { LEVELS, SIGHT_MAX, TRAITS, cleanTraits, levelOf } from './traits.js';
@@ -269,7 +270,7 @@ let net, state, avatars = {}, code = '', table;
 const codeFromLink = () => (location.hash.slice(1).toUpperCase().match(/^[A-Z0-9]{5}$/) ?? [''])[0];
 const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(5)), b => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
 
-async function enter(room, create) {
+async function enter(room, create, debug) {
   if (!me.name) saveMe({ ...me, name: randomName() });
   code = room;
   Object.assign(trace, { lines: [], stage: 0, tries: 0, began: Date.now(), onChange: null });
@@ -277,7 +278,7 @@ async function enter(room, create) {
   const key = await keyReady;
   if (code !== room) return;
   net?.close();
-  net = connect({ code, key, create, profile, onMessage, onStatus: s => { if (s === 'lost' && state) toast(t('reconnecting')); } });
+  net = connect({ code, key, create, debug, profile, onMessage, onStatus: s => { if (s === 'lost' && state) toast(t('reconnecting')); } });
 }
 // ---- Connection status and report ------------------------------------------
 const inApp = () => (navigator.userAgent.match(/\b(Line|FBAN|FBAV|Instagram|MicroMessenger|Discord|Telegram)\b/i) ?? [])[1] ?? (/; wv\)/.test(navigator.userAgent) ? 'app webview' : 'none');
@@ -337,14 +338,15 @@ function connecting() {
 }
 function onMessage(msg) {
   if (msg.t === 'error') {
-    if (msg.code === 'taken') return enter(newCode(), true);
+    if (msg.code === 'taken') return enter(newCode(), true, wantDebug);
     if (['missing', 'removed'].includes(msg.code) && store.get('last' + mySlot) === code) store.set('last' + mySlot, '');
     return quit(t('err_' + msg.code));
   }
   if (msg.t === 'notice') return toast(t('notice_' + msg.code, { name: msg.name }));
+  if (msg.t === 'log') return showLogs(msg.entries);
   if (msg.t === 'avatars') avatars = msg.avatars;
   if (msg.t === 'state') {
-    if (!state) { history.replaceState(null, '', '#' + code); store.set('room' + mySlot, code); store.set('last' + mySlot, code); }
+    if (!state) { history.replaceState(null, '', '#' + code); store.set('room' + mySlot, code); store.set('last' + mySlot, code); if (msg.debug) net.send({ t: 'note', text: device() }); }
     state = msg;
     keepChosen();
     store.set('lastAt' + mySlot, Date.now());
@@ -359,6 +361,7 @@ function quit(error) {
   if (state) {
     store.set('lastAt' + mySlot, Date.now());
     if (alone()) store.set('last' + mySlot, ''); // nobody is left to go back to
+    if (!error) net?.send({ t: 'leave' }); // so the room knows it wasn't a lost connection
   }
   net?.close();
   net = state = table = null;
@@ -403,6 +406,58 @@ async function copyLink() {
   try { await navigator.clipboard.writeText(location.href); toast(t('copied')); } catch { prompt(t('copyLink'), location.href); }
 }
 
+// ---- Debug mode ------------------------------------------------------------
+let wantDebug = false;
+const device = () => `device ${innerWidth}x${innerHeight} ${navigator.userAgent}`;
+const report = text => { if (state?.debug) net?.send({ t: 'note', text: 'error ' + text }); };
+addEventListener('error', e => report(`${e.message} ${(e.filename || '').split('/').pop()}:${e.lineno}`));
+addEventListener('unhandledrejection', e => report(String(e.reason)));
+
+function debugSetting() {
+  const info = el('p.info', { id: 'debug-info', hidden: true }, t('debugInfo'));
+  const more = el('button.infobtn', { type: 'button', title: t('debugWhat'), ariaLabel: t('debugWhat'), ariaExpanded: 'false', onclick: () => {
+    info.hidden = !info.hidden;
+    more.ariaExpanded = String(!info.hidden);
+  } }, 'i');
+  more.setAttribute('aria-controls', 'debug-info');
+  const box = el('input', { type: 'checkbox', checked: wantDebug, onchange: () => { wantDebug = box.checked; } });
+  box.setAttribute('role', 'switch');
+  return el('.setting', {}, el('.settingrow', {}, el('label', {}, box, el('span', {}, t('debug'))), more), info);
+}
+// The debug page: every entry, newest first. Those chosen are saved or downloaded as one file.
+function showLogs(entries) {
+  if (!entries?.length) return;
+  const list = entries.toReversed(), chosen = new Set([list[0]]);
+  const boxes = list.map(e => el('input', { type: 'checkbox', checked: chosen.has(e), onchange: ev => { if (ev.target.checked) chosen.add(e); else chosen.delete(e); paint(); } }));
+  const all = el('input', { type: 'checkbox', onchange: () => { list.forEach((e, i) => { boxes[i].checked = all.checked; if (all.checked) chosen.add(e); else chosen.delete(e); }); paint(); } });
+  const save = el('a.btn.primary', { target: '_blank', rel: 'noopener' }), get = el('a.btn', {}, t('logDownload')), long = el('p.muted', { hidden: true }, t('logLong'));
+  const paint = () => {
+    const picked = list.filter(e => chosen.has(e));
+    all.checked = picked.length === list.length;
+    all.indeterminate = picked.length > 0 && !all.checked;
+    URL.revokeObjectURL(get.href);
+    for (const a of [save, get]) { a.removeAttribute('href'); a.ariaDisabled = String(!picked.length); }
+    long.hidden = true;
+    save.textContent = t('logSave');
+    if (!picked.length) return;
+    const file = logFile(picked, { title: t('title'), code, backend: 'cloudflare', build: BUILD, connections: trace.lines });
+    const github = githubLink(file, REPORT_REPO, LOG_BRANCH);
+    save.href = github.href;
+    save.textContent = t(github.fits ? 'logSave' : 'logUpload');
+    long.hidden = github.fits;
+    get.href = URL.createObjectURL(new Blob([file.text], { type: 'text/plain' }));
+    get.download = file.name;
+  };
+  paint();
+  dialog(el('h2', {}, t('getLog')), el('p.muted', {}, t('logIntro')),
+    el('.logs', {}, el('.logpick', {}, list.length > 1 && el('label.all', {}, all, t('logAll')), el('.loglist', {}, list.map((e, i) => el('label', {}, boxes[i], entryName(e))))),
+      el('.logview', {}, el('small.muted', {}, t('logLatest', { name: entryName(list[0]) })), el('pre.log', { tabIndex: 0 }, list[0].lines.join('\n')))),
+    long, close => el('.row', {}, save, get, el('button.btn', { onclick: close }, t('close')))).classList.add('debugpage');
+}
+const debugTools = () => !state.debug ? null : state.you === state.host
+  ? tool(BUG, t('getLog'), () => net.send({ t: 'log' }), '.debugtag')
+  : el('span.debugtag', { title: t('debugInfo') }, t('debugOn'));
+
 // White on the dark theme, black on the light one, with a quiet border around it.
 function qr() {
   const q = qrcode(0, 'M');
@@ -442,7 +497,7 @@ function home(error) {
   if (Date.now() >= until) store.set('last' + mySlot, '');
   const last = store.get('last' + mySlot);
   const back = last && !invited && el('button.btn.primary', { onclick: () => enter(last, false) }, t('backTo', { code: last }));
-  const create = el('button.btn' + (back ? '' : '.primary'), { onclick: () => enter(newCode(), true) }, t('createRoom'));
+  const create = el('button.btn' + (back ? '' : '.primary'), { onclick: () => enter(newCode(), true, wantDebug) }, t('createRoom'));
   const err = el('p.error', { role: 'alert', hidden: !error }, error || '');
   const draft = { ...me, changed: () => saveMe(draft) };
   const field = el('input.field', { maxLength: 5, placeholder: t('roomCode'), ariaLabel: t('roomCode'), autocomplete: 'off', spellcheck: false });
@@ -461,7 +516,7 @@ function home(error) {
       back,
       invited
         ? el('button.btn.primary', { onclick: () => enter(invited, false) }, t('joinRoom', { code: invited }))
-        : [create,
+        : [create, debugSetting(),
            el('form.joinrow', { onsubmit: join }, field, el('button.btn', {}, t('join')))],
       el('button.btn', { onclick: howTo }, t('howTo'))), el('small.muted.build', {}, `build ${BUILD}`)))));
   if (back) watchBack(back, last, until, () => create.classList.add('primary'));
@@ -561,7 +616,7 @@ function lobby() {
   while (rows.length < PLAYERS) rows.push(el('li.empty', {}, el('.avatar'), el('span.who', {}, t('openSeat')),
     host && el('button.btn.addbot', { type: 'button', onclick: () => net.send({ t: 'addbot', traits: lastTraits() }) }, icon(ROBOT), t('addBot'))));
   const exit = el('button.link.iconbtn', { type: 'button', title: t('leave'), ariaLabel: t('leave'), onclick: leave }, icon(EXIT));
-  screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {},
+  screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {}, debugTools(),
     el('button.btn.howto', { type: 'button', onclick: howTo }, t('howTo')),
     el('button.link.iconbtn', { type: 'button', title: t('settings'), ariaLabel: t('settings'), onclick: settings }, icon(GEAR)), fullButton(), languageButton(), themeButton()), el('div.homebox', {},
     el('.share', {},
@@ -592,7 +647,7 @@ function buildTable(g) {
   });
   T.status = el('.status', { role: 'status' });
   T.view = el('.game', {},
-    el('header.top', {}, tool(BOOK, t('rulesShort'), howTo), tool(GEAR, t('settings'), settings), fullButton(), languageButton(), themeButton()),
+    el('header.top', {}, T.debug = el('span'), tool(BOOK, t('rulesShort'), howTo), tool(GEAR, t('settings'), settings), fullButton(), languageButton(), themeButton()),
     el('.table', {}, T.people.map(P => P.root), T.status, T.board));
   screen(T.view);
   if (barShowing()) T.closeTip = swipeTip();
@@ -687,6 +742,7 @@ function drawTable() {
   T.frame.style.setProperty('--row', g.next === null ? 0 : Math.floor(g.next / 3));
 
   const small = text => el('small', {}, text);
+  T.debug.replaceChildren(debugTools() ?? '');
   T.status.replaceChildren(...(over ? [el('button.btn', { onclick: () => { T.hide = false; T.result.hidden = false; } }, t('result'))]
     : missing ? [t('waitRejoin', { name: missing })]
     : myTurn ? [t('yourTurn'), small(t(g.next === null ? 'anywhere' : 'inFrame'))]
@@ -702,7 +758,8 @@ function drawTable() {
     miniature(g.boards, g.line, !seen),
     el('div', {}, el('h2', {}, g.winner === null ? t('draw') : g.winner === me ? t('youWin') : t('wins', { name: nameOf(g.seats[g.winner]) })),
       g.winner === null && el('p.muted', {}, t('drawWhy'))),
-    host ? el('.row', {}, el('button.btn.primary', { disabled: !both, onclick: () => net.send({ t: 'start' }) }, t('again')), el('button.btn', { onclick: () => net.send({ t: 'lobby' }) }, t('backToRoom')))
+    host ? el('.row', {}, el('button.btn.primary', { disabled: !both, onclick: () => net.send({ t: 'start' }) }, t('again')), el('button.btn', { onclick: () => net.send({ t: 'lobby' }) }, t('backToRoom')),
+      state.debug && el('button.btn.withicon', { onclick: () => net.send({ t: 'log' }) }, icon(BUG), t('getLog')))
       : el('p.muted', {}, t('waitAgain')),
     el('.row', {}, el('button.link', { onclick: () => { T.hide = true; T.result.hidden = true; } }, t('seeBoard')), !host && el('button.link', { onclick: leave }, t('leave')))));
   T.view.append(T.result);
