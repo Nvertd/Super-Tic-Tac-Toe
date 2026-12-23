@@ -375,12 +375,14 @@ function quit(error) {
 // Everything about this game in one place. Ending and leaving still ask first.
 // It closes by itself when the border has drained.
 const SETTINGS_MS = 3250;
+const settingsButton = () => el('button.link.iconbtn', { type: 'button', title: t('settings'), ariaLabel: t('settings'), onclick: settings }, icon(GEAR));
 function settings() {
-  const option = (path, label, run) => close => el('button.btn.option', { type: 'button', onclick: () => { close(); run(); } }, icon(path), label);
+  const option = (path, label, run, cls = '') => close => el('button.btn.option' + cls, { type: 'button', onclick: () => { close(); run(); } }, icon(path), label);
   const d = dialog(el('h2', {}, t('settings')), close => el('.options', {},
     option(SIGNAL, t('connInfo'), connInfo)(close),
+    option(HISTORY, t('changeLog'), changeLog)(close),
     state.you === state.host && state.game?.phase === 'play' && option(STOP, t('endGame'), endGame)(close),
-    option(EXIT, t('leave'), leave)(close)),
+    option(EXIT, t('leave'), leave, '.danger')(close)),
     el('small.muted.build', {}, `build ${BUILD}`),
     close => el('.row', {}, el('button.btn.primary', { onclick: close }, t('close'))));
   const ring = el('span.countdown', { ariaHidden: 'true' });
@@ -619,7 +621,7 @@ function lobby() {
   const exit = el('button.link.iconbtn', { type: 'button', title: t('leave'), ariaLabel: t('leave'), onclick: leave }, icon(EXIT));
   screen(el('.home.lobby', {}, el('.corner.left', {}, exit), el('.corner', {}, debugTools(),
     el('button.btn.howto', { type: 'button', onclick: howTo }, t('howTo')),
-    el('button.link.iconbtn', { type: 'button', title: t('settings'), ariaLabel: t('settings'), onclick: settings }, icon(GEAR)), fullButton(), languageButton(), themeButton()), el('div.homebox', {},
+    settingsButton(), fullButton(), languageButton(), themeButton()), el('div.homebox', {},
     el('.share', {},
       el('button.qrbtn', { type: 'button', title: t('copyLink'), ariaLabel: t('copyLink'), onclick: copyLink }, qr(), el('small.muted', {}, t('clickCopy'))),
       el('.coderow', {}, el('h1', {}, code), el('button.iconbtn', { type: 'button', title: t('copyCode'), ariaLabel: t('copyCode'), onclick: copyCode }, icon(COPY)))),
@@ -648,7 +650,7 @@ function buildTable(g) {
   });
   T.status = el('.status', { role: 'status' });
   T.view = el('.game', {},
-    el('header.top', {}, T.debug = el('span'), tool(BOOK, t('rulesShort'), howTo), tool(GEAR, t('settings'), settings), fullButton(), languageButton(), themeButton()),
+    el('header.top', {}, T.debug = el('span'), tool(BOOK, t('rulesShort'), howTo), settingsButton(), fullButton(), languageButton(), themeButton()),
     el('.table', {}, T.people.map(P => P.root), T.status, T.board));
   screen(T.view);
   if (barShowing()) T.closeTip = swipeTip();
