@@ -199,6 +199,14 @@ summary { cursor: pointer; font-weight: 700; min-height: 32px; }
 .miniature > span { aspect-ratio: 1; border-radius: 10px; background: var(--surface); padding: 14%; }
 .result .miniature > span { background: var(--bg); }
 .miniature .void { opacity: .45; }
+.toy { cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; transform: perspective(600px) rotateX(calc(var(--lean-y, 0) * -22deg)) rotateY(calc(var(--lean-x, 0) * 22deg)); transition: transform .25s var(--ease); }
+.toy > span { display: grid; transition: background .3s, transform .2s var(--ease); }
+.toy > span > .mark { grid-area: 1 / 1; transition: opacity .2s, transform .2s; }
+.toy .gone { opacity: 0; transform: scale(.6); }
+.toy > span.lit { animation: pop .4s var(--pop, 0ms) var(--ease); }
+.toy > span:active { transform: scale(.92); }
+@media (hover: hover) { .toy > span:not(.lit):hover { background: var(--raise); } }
+@keyframes pop { 45% { transform: scale(1.1); } }
 .miniature > span.lit, .result .miniature > span.lit { background: color-mix(in srgb, currentColor 24%, var(--surface)); }
 
 /* ---- Table ---- */

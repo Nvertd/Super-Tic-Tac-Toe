@@ -1,4 +1,4 @@
-import { DRAW, PLAYERS, canPlay } from './game.js';
+import { DRAW, PLAYERS, canPlay, lineIn } from './game.js';
 import { connect, playersHere, trace, VERSION } from './net.js';
 import { t, LANGUAGES, language, setLanguage } from './strings.js';
 import { randomName } from './names.js';
@@ -87,6 +87,59 @@ function miniature(boards, line, drawIn) {
     m?.style.setProperty('--wait', i * 40 + 'ms');
     return el('span' + (b === DRAW ? '.void' : '') + (line?.includes(i) ? '.lit.w' + b : ''), {}, m);
   }));
+}
+
+// The home page's icon: a small game that plays itself. Tap a square to play X against it.
+function playIcon() {
+  let cells = [0, 1, null, 1, 0, 1, null, 1, 0], turn = 0, yours = false, over = true, timer;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const board = miniature(cells, [0, 4, 8], true), squares = [...board.children];
+  const later = (ms, go) => { clearTimeout(timer); timer = setTimeout(() => board.isConnected && go(), ms); };
+  const rest = ms => (still ? clearTimeout(timer) : later(ms, demo));
+  const clear = () => {
+    cells = Array(9).fill(null);
+    turn = 0;
+    over = false;
+    for (const s of squares) {
+      s.className = '';
+      for (const m of s.children) { m.classList.add('gone'); setTimeout(() => m.remove(), 220); }
+    }
+  };
+  const put = i => {
+    cells[i] = turn;
+    squares[i].append(mark(turn, '.draw'));
+    const line = lineIn(cells);
+    line?.forEach((c, n) => { squares[c].className = 'lit w' + turn; squares[c].style.setProperty('--pop', 200 + n * 90 + 'ms'); });
+    over = !!line || !cells.includes(null);
+    turn = 1 - turn;
+  };
+  // Takes a win, usually blocks one, and otherwise picks any open square.
+  const pick = blocks => {
+    const open = cells.flatMap((c, i) => (c === null ? [i] : []));
+    const wins = who => open.find(i => lineIn(cells.map((c, j) => (j === i ? who : c))));
+    return wins(turn) ?? (Math.random() < blocks ? wins(1 - turn) : null) ?? open[Math.floor(Math.random() * open.length)];
+  };
+  const step = () => { put(pick(.5)); over ? rest(2600) : later(620, step); };
+  const demo = () => { yours = false; clear(); later(500, step); };
+  board.classList.add('toy');
+  board.onclick = e => {
+    const i = squares.findIndex(s => s.contains(e.target));
+    if (i < 0) return;
+    if (!yours || over) { yours = true; clear(); }
+    if (turn !== 0 || cells[i] !== null) return;
+    put(i);
+    if (over) return rest(3200);
+    later(420, () => { put(pick(.85)); rest(over ? 3200 : 12000); });
+  };
+  // Leans toward the mouse or finger.
+  const lean = (x, y) => { board.style.setProperty('--lean-x', x); board.style.setProperty('--lean-y', y); };
+  board.onpointermove = board.onpointerdown = e => {
+    const r = board.getBoundingClientRect();
+    lean(((e.clientX - r.left) / r.width - .5).toFixed(2), ((e.clientY - r.top) / r.height - .5).toFixed(2));
+  };
+  board.onpointerleave = board.onpointercancel = () => lean(0, 0);
+  rest(3200);
+  return board;
 }
 
 // Full screen, where the browser allows it. iPhones don't; there, swipeTip helps instead.
@@ -520,7 +573,7 @@ function home(error) {
   };
   screen(el('.home.start', {}, el('.corner.left', {}, el('a.link.iconbtn', { href: GAMES_URL, title: t('allGames'), ariaLabel: t('allGames') }, icon(HOUSE))),
     el('.corner', {}, fullButton(), languageButton(), themeButton()), el('div.homebox.split', {},
-    el('.brand', {}, miniature([0, 1, null, 1, 0, 1, null, 1, 0], [0, 4, 8], true), el('h1', {}, t('title')), credit(), el('p', {}, t('tagline'))),
+    el('.brand', {}, playIcon(), el('h1', {}, t('title')), credit(), el('p', {}, t('tagline'))),
     el('.setup', {}, profileFields(draft), err,
     el('.actions', {},
       back,

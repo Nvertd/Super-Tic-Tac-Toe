@@ -5,6 +5,7 @@ export const CHANGES = [
   {
     date: '2026-12-23',
     items: [
+      { build: '761b632', en: 'A tiny game to play in the home page icon', 'zh-Hant': '首頁圖示變成可以玩的小遊戲' },
       { build: '6b60bef', en: 'Debug mode, with a separate log for each game', 'zh-Hant': '除錯模式，每一局分開記錄' },
       { build: 'a663b14', en: 'Traditional Chinese', 'zh-Hant': '支援繁體中文' },
       { build: 'dfef465', en: 'Full screen button, and a hidden address bar on iPhones', 'zh-Hant': '全螢幕按鈕，iPhone 上會隱藏網址列' },
