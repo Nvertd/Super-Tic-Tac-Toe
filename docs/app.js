@@ -8,6 +8,7 @@ import { cleanName, NAME_MAX } from './room.js';
 import { CHANGES } from './changelog.js';
 import { LEVELS, SIGHT_MAX, TRAITS, cleanTraits, levelOf } from './traits.js';
 import { barShowing, keepBarShrunk } from './addressbar.js';
+import { hideTip } from './tips.js';
 import qrcode from './vendor/qrcode.js';
 
 const BUILD = document.querySelector('meta[name=build]')?.content || 'unknown'; // changes with every update
@@ -471,7 +472,7 @@ function qr() {
   return box;
 }
 
-const screen = node => { table?.closeTip?.(); table = null; $app.replaceChildren(node); keepBarShrunk(node.matches('.game')); };
+const screen = node => { hideTip(); table?.closeTip?.(); table = null; $app.replaceChildren(node); keepBarShrunk(node.matches('.game')); };
 
 // ---- Home ------------------------------------------------------------------
 // Takes the button away once its time is up or everyone has left the room.
